@@ -82,24 +82,24 @@ interface PartDef {
   dashLimit?: [number, number]; // 1ラウンドでXダッシュできる回数の上限（最小〜最大からランダム）。Eビットは2〜3回
 }
 const BLADES: PartDef[] = [
-  { id: 'meteor', line: 'UX', bal: 1.2, name: 'メテオドラグーン', desc: '大型ラバー軸が搭載された3枚刃で、強烈な一撃を繰り出す。メタルが塗装され性能がアップしている。', s: { atk: 75, def: 15, sta: 35 }, weight: 39.0, color: '#c4b5fd', blades: 3, spinDir: -1, absorb: 0.45, burstMod: 1.5 },
-  { id: 'cobalt', line: 'BX', bal: 1.14, name: 'コバルトドラグーン', desc: '先端が分厚い4枚のアッパー刃による高い弾き性能を持った左回転ブレード。', s: { atk: 60, def: 15, sta: 25 }, weight: 37.9, color: '#3b82f6', blades: 4, spinDir: -1, absorb: 1.0, burstMod: 1.0 },
+  { id: 'meteor', line: 'UX', bal: 1.2, tier: 2, name: 'メテオドラグーン', desc: '大型ラバー軸が搭載された3枚刃で、強烈な一撃を繰り出す。メタルが塗装され性能がアップしている。', s: { atk: 75, def: 15, sta: 35 }, weight: 39.0, color: '#c4b5fd', blades: 3, spinDir: -1, absorb: 0.45, burstMod: 1.5 },
+  { id: 'cobalt', line: 'BX', bal: 1.14, tier: 3, name: 'コバルトドラグーン', desc: '先端が分厚い4枚のアッパー刃による高い弾き性能を持った左回転ブレード。', s: { atk: 60, def: 15, sta: 25 }, weight: 37.9, color: '#3b82f6', blades: 4, spinDir: -1, absorb: 1.0, burstMod: 1.0 },
   { id: 'wizard', line: 'UX', bal: 1.07, name: 'ウィザードロッド', desc: '外重心かつ径の大きい5枚刃形状で、遠心力を生み出すことに特化した設計。', s: { atk: 15, def: 25, sta: 60 }, weight: 35.1, color: '#fbbf24', blades: 5 },
-  { id: 'aero', line: 'UX', bal: 0.96, name: 'エアロペガサス', desc: '大型の3枚刃が高い打撃力を生む設計。メタルが二重に塗装され性能がアップしている。', s: { atk: 70, def: 30, sta: 35 }, weight: 38.7, color: '#38bdf8', blades: 3 },
-  { id: 'shark', line: 'UX', bal: 0.96, name: 'シャークスケイル', desc: '打撃部位を複数備えた大型2枚刃で、低い位置からの強烈なアッパー攻撃に特化した設計。', s: { atk: 70, def: 15, sta: 15 }, weight: 37.3, color: '#8b5cf6', blades: 2 },
-  { id: 'glory', line: 'UX', bal: 0.95, comeback: 2.2, name: 'グローリーワルキューレ', desc: 'ラチェット一体型のブレード。スプリング内蔵の可動刃が攻撃時にバウンドし、反発力による強烈な弾き性能に特化。メタルが塗装され性能がアップしている。', s: { atk: 85, def: 35, sta: 25 }, weight: 43.5, height: 50, color: '#fde68a', blades: 4, integrated: true, kick: 1.25, burstFloor: 80, burstTough: 2.3 }, // 構造上ビットが抜けにくい：B/E/FB/Nrでもバーストしにくい
-  { id: 'phoenix', line: 'BX', bal: 0.95, tier: 2, name: 'フェニックスウイング', desc: '重厚な3枚刃で相手を強烈に弾く。メタルが塗装され性能がアップしている。', s: { atk: 65, def: 30, sta: 20 }, weight: 38.0, color: '#ef4444', blades: 3 },
-  { id: 'hells', line: 'UX', bal: 0.97, tier: 2, name: 'ヘルズネザー', desc: 'ラチェット一体型のブレード。ブレードの高さを切り替えるギミックにより弾きの強いアタック刃といなし刃を使い分け、様々な高さの相手への対応力に特化した構造。', s: { atk: 50, def: 50, sta: 30 }, hid: { atk: 86, def: 80, sta: 51 }, low: { s: { atk: 70, def: 45, sta: 15 }, hid: { atk: 106, def: 75, sta: 36 }, height: 50 }, weight: 42.9, height: 60, color: '#f97316', blades: 4, integrated: true }, // 一体型なので、ラチェットのぶん（バトルの計算でラチェットは3倍）を隠れ性能に足している
-  { id: 'bullet', line: 'UX', bal: 1.1, tier: 2, comeback: 0.4, name: 'バレットグリフォン', desc: 'ラチェット一体型のブレード。バトル中に「バレット」と「本体」に分離する。', s: { atk: 45, def: 45, sta: 40 }, hid: { atk: 81, def: 75, sta: 61 }, weight: 60.7, height: 60, color: '#e11d48', blades: 3, integrated: true, split: { bulletW: 32.6, bodyW: 28.1 } }, // 勝ち負けは、ビットの付いた本体で決める（バレットは止まっても、場外に出ても負けにならない）
-  { id: 'wyvern', line: 'UX', bal: 1.02, tier: 2, comeback: 2.0, name: 'ワイバーンホバー', desc: '下向きにすぼまった段差形状の2枚刃で相手の攻撃を上から押さえつけ、衝撃を分散することに優れる。', s: { atk: 13, def: 60, sta: 27 }, type: 'def', weight: 34.9, color: '#a3e635', blades: 2 },
-  { id: 'clock', line: 'UX', bal: 1.05, tier: 3, name: 'クロックミラージュ', desc: '驚異的な持久力を生み出す円盤形状の60枚刃で、長く回転し続けることに特化した設計。', s: { atk: 10, def: 10, sta: 80 }, type: 'sta', weight: 37.7, color: '#22d3ee', blades: 6, burstTough: 0.55 },
-  { id: 'golem', line: 'UX', bal: 1.08, tier: 3, name: 'ゴーレムロック', desc: '相手の攻撃を受け止める連打形状の側面と、傾いたときに相手をはじく上下方向の打撃面を併せ持つ設計。', s: { atk: 30, def: 60, sta: 10 }, type: 'def', weight: 34.0, color: '#fb923c', blades: 4, kick: 1.1 },
-  { id: 'knight2', line: 'BX', bal: 0.98, name: 'ナイトシールドV2', desc: '6枚の防御刃で衝撃を吸収しやすいダンパー構造を採用。', s: { atk: 22, def: 60, sta: 28 }, hid: { sta: 55 }, weight: 36.5, color: '#4ade80', blades: 6 },
-  { id: 'zeke', line: 'BX', bal: 1, name: 'ジークスペリオン', desc: 'メタルが中央までつながっていることで剛性が高く、上段大型アッパー刃での攻撃性能と、下段カウンター刃での防御性能を併せ持つ設計。', s: { atk: 38, def: 35, sta: 27 }, type: 'bal', weight: 40.0, color: '#d4a017', blades: 3, burstMod: 1.3 },
-  { id: 'luster', line: 'BX', bal: 1.12, tier: 2, name: 'ラスタードラグーン', desc: 'メタルが中央までつながっていることで剛性が高く、低い位置からの攻撃に優れた偏重心2枚刃により相手をすくい上げて強烈に弾き飛ばす重量級左回転ブレード。', s: { atk: 75, def: 15, sta: 10 }, type: 'atk', weight: 42.7, color: '#a855f7', blades: 2, spinDir: -1, absorb: 0.45, burstMod: 1.3, kick: 1.15 },
-  { id: 'scythe2', line: 'BX', bal: 0.93, tier: 3, name: 'ヘルズサイズV2', desc: '4枚のスマッシュ刃で相手の体勢を崩すことに優れる。性能がアップデートされたV2モデル。', s: { atk: 33, def: 38, sta: 39 }, type: 'bal', weight: 36.2, color: '#dc2626', blades: 4 },
-  { id: 'dran2', line: 'BX', bal: 0.82, tier: 4, name: 'ドランソードV2', desc: '3枚刃のアッパー刃で相手を斜め上に弾き飛ばすことに優れる。性能がアップデートされたV2モデル。', s: { atk: 60, def: 27, sta: 23 }, type: 'atk', weight: 37.9, color: '#0ea5e9', blades: 3, kick: 1.1 },
-  { id: 'warrow2', line: 'BX', bal: 0.94, tier: 4, name: 'ウィザードアローV2', desc: '2枚の大型円形刃で強い遠心力を生み出す外重心の設計。性能がアップデートされたV2モデル。', s: { atk: 17, def: 33, sta: 60 }, type: 'sta', weight: 36.1, color: '#facc15', blades: 2 },
+  { id: 'aero', line: 'UX', bal: 0.9, tier: 2, name: 'エアロペガサス', desc: '大型の3枚刃が高い打撃力を生む設計。メタルが二重に塗装され性能がアップしている。', s: { atk: 70, def: 30, sta: 35 }, weight: 38.7, color: '#38bdf8', blades: 3 },
+  { id: 'shark', line: 'UX', bal: 1.1, name: 'シャークスケイル', desc: '打撃部位を複数備えた大型2枚刃で、低い位置からの強烈なアッパー攻撃に特化した設計。', s: { atk: 70, def: 15, sta: 15 }, weight: 37.3, color: '#8b5cf6', blades: 2 },
+  { id: 'glory', line: 'UX', bal: 0.95, tier: 2, comeback: 2.2, name: 'グローリーワルキューレ', desc: 'ラチェット一体型のブレード。スプリング内蔵の可動刃が攻撃時にバウンドし、反発力による強烈な弾き性能に特化。メタルが塗装され性能がアップしている。', s: { atk: 85, def: 35, sta: 25 }, weight: 43.5, height: 50, color: '#fde68a', blades: 4, integrated: true, kick: 1.25, burstFloor: 80, burstTough: 2.3 }, // 構造上ビットが抜けにくい：B/E/FB/Nrでもバーストしにくい
+  { id: 'phoenix', line: 'BX', bal: 0.95, tier: 3, name: 'フェニックスウイング', desc: '重厚な3枚刃で相手を強烈に弾く。メタルが塗装され性能がアップしている。', s: { atk: 65, def: 30, sta: 20 }, weight: 38.0, color: '#ef4444', blades: 3 },
+  { id: 'hells', line: 'UX', bal: 0.97, tier: 4, name: 'ヘルズネザー', desc: 'ラチェット一体型のブレード。ブレードの高さを切り替えるギミックにより弾きの強いアタック刃といなし刃を使い分け、様々な高さの相手への対応力に特化した構造。', s: { atk: 50, def: 50, sta: 30 }, hid: { atk: 86, def: 80, sta: 51 }, low: { s: { atk: 70, def: 45, sta: 15 }, hid: { atk: 106, def: 75, sta: 36 }, height: 50 }, weight: 42.9, height: 60, color: '#f97316', blades: 4, integrated: true }, // 一体型なので、ラチェットのぶん（バトルの計算でラチェットは3倍）を隠れ性能に足している
+  { id: 'bullet', line: 'UX', bal: 1.02, tier: 3, comeback: 0.4, name: 'バレットグリフォン', desc: 'ラチェット一体型のブレード。バトル中に「バレット」と「本体」に分離する。', s: { atk: 45, def: 45, sta: 40 }, hid: { atk: 81, def: 75, sta: 61 }, weight: 60.7, height: 60, color: '#e11d48', blades: 3, integrated: true, split: { bulletW: 32.6, bodyW: 28.1 } }, // 勝ち負けは、ビットの付いた本体で決める（バレットは止まっても、場外に出ても負けにならない）
+  { id: 'wyvern', line: 'UX', bal: 1.02, tier: 4, comeback: 2.0, name: 'ワイバーンホバー', desc: '下向きにすぼまった段差形状の2枚刃で相手の攻撃を上から押さえつけ、衝撃を分散することに優れる。', s: { atk: 13, def: 60, sta: 27 }, type: 'def', weight: 34.9, color: '#a3e635', blades: 2 },
+  { id: 'clock', line: 'UX', bal: 1.05, tier: 4, name: 'クロックミラージュ', desc: '驚異的な持久力を生み出す円盤形状の60枚刃で、長く回転し続けることに特化した設計。', s: { atk: 10, def: 10, sta: 80 }, type: 'sta', weight: 37.7, color: '#22d3ee', blades: 6, burstTough: 0.55 },
+  { id: 'golem', line: 'UX', bal: 1.02, tier: 5, name: 'ゴーレムロック', desc: '相手の攻撃を受け止める連打形状の側面と、傾いたときに相手をはじく上下方向の打撃面を併せ持つ設計。', s: { atk: 30, def: 60, sta: 10 }, type: 'def', weight: 34.0, color: '#fb923c', blades: 4, kick: 1.1 },
+  { id: 'knight2', line: 'BX', bal: 0.98, tier: 2, name: 'ナイトシールドV2', desc: '6枚の防御刃で衝撃を吸収しやすいダンパー構造を採用。', s: { atk: 22, def: 60, sta: 28 }, hid: { sta: 55 }, weight: 36.5, color: '#4ade80', blades: 6 },
+  { id: 'zeke', line: 'BX', bal: 1, tier: 2, name: 'ジークスペリオン', desc: 'メタルが中央までつながっていることで剛性が高く、上段大型アッパー刃での攻撃性能と、下段カウンター刃での防御性能を併せ持つ設計。', s: { atk: 38, def: 35, sta: 27 }, type: 'bal', weight: 40.0, color: '#d4a017', blades: 3, burstMod: 1.3 },
+  { id: 'luster', line: 'BX', bal: 1.18, tier: 4, name: 'ラスタードラグーン', desc: 'メタルが中央までつながっていることで剛性が高く、低い位置からの攻撃に優れた偏重心2枚刃により相手をすくい上げて強烈に弾き飛ばす重量級左回転ブレード。', s: { atk: 75, def: 15, sta: 10 }, type: 'atk', weight: 42.7, color: '#a855f7', blades: 2, spinDir: -1, absorb: 0.45, burstMod: 1.3, kick: 1.15 },
+  { id: 'scythe2', line: 'BX', bal: 0.98, tier: 5, name: 'ヘルズサイズV2', desc: '4枚のスマッシュ刃で相手の体勢を崩すことに優れる。性能がアップデートされたV2モデル。', s: { atk: 33, def: 38, sta: 39 }, type: 'bal', weight: 36.2, color: '#dc2626', blades: 4 },
+  { id: 'dran2', line: 'BX', bal: 0.94, tier: 6, name: 'ドランソードV2', desc: '3枚刃のアッパー刃で相手を斜め上に弾き飛ばすことに優れる。性能がアップデートされたV2モデル。', s: { atk: 60, def: 27, sta: 23 }, type: 'atk', weight: 37.9, color: '#0ea5e9', blades: 3, kick: 1.1 },
+  { id: 'warrow2', line: 'BX', bal: 0.88, tier: 6, name: 'ウィザードアローV2', desc: '2枚の大型円形刃で強い遠心力を生み出す外重心の設計。性能がアップデートされたV2モデル。', s: { atk: 17, def: 33, sta: 60 }, type: 'sta', weight: 36.1, color: '#facc15', blades: 2 },
 ];
 const RATCHETS: PartDef[] = [
   { id: 'r160', comeback: 2.2, name: '1-60', desc: 'ベイを低めにセットするパーツ。攻撃性能に特化した1枚刃を採用。', s: { atk: 17, def: 9, sta: 4 }, height: 60, weight: 6.0 },
@@ -123,7 +123,7 @@ const BITS: PartDef[] = [
   { id: 'Nr', name: 'Nr', desc: '細い球状の軸先で長く回り、10枚刃ギヤでXダッシュ時の速度を抑えスタミナロスを軽減する設計。', s: { atk: 15, def: 20, sta: 60, dash: 5, burst: 30 }, weight: 1.9, dashCost: 0.4, syn: { blades: ['wizard', 'knight2'], good: { sta: 20 } } },
   { id: 'UN', bal: 0.89, tier: 3, name: 'UN', desc: 'Nビットより2mm低い設計で、ベイの重心を下げ、低位置からのカウンターをサポートする。', s: { atk: 10, def: 60, sta: 20, dash: 10, burst: 30 }, type: 'def', weight: 1.9, mobility: 0.45, steady: 0.92, exitResist: 1.1 },
   { id: 'I', bal: 0.9, tier: 4, name: 'I', desc: '複数の突起を設けた大型円筒形の軸先がスタジアムに強くグリップし、高速機動の攻撃を実現。', s: { atk: 50, def: 15, sta: 5, dash: 30, burst: 80 }, type: 'atk', weight: 2.4, mobility: 1.9 },
-  { id: 'K', name: 'K', desc: '角ばった軸先側面でスタジアム内を蹴り、連続攻撃やカウンター防御に繋がる動きを実現。', s: { atk: 35, def: 25, sta: 15, dash: 25, burst: 80 }, type: 'bal', weight: 2.1 },
+  { id: 'K', bal: 1.05, tier: 2, name: 'K', desc: '角ばった軸先側面でスタジアム内を蹴り、連続攻撃やカウンター防御に繋がる動きを実現。', s: { atk: 35, def: 25, sta: 15, dash: 25, burst: 80 }, type: 'bal', weight: 2.1 },
 ];
 
 // ブレードの写真（背景を抜いた画像）。戦闘中・プレビューでこの画像を回して描く
@@ -504,8 +504,8 @@ const norm = (v: number, ref: number, k: number) => Math.max(0.3, 1 + k * (v / r
 // ティア表：https://docs.google.com/spreadsheets/d/16ubBwJc3xgnxmZ5GcFnMk6HznfX2o6r_wU0Am8o9wRc （ブレード・ラチェット・ビットの3シート。ティア1が一番強い）
 // 各パーツの tier にティアを書き、bal は同じティア同士の勝率がそろうように、たくさんのラウンドを走らせて決めた値
 // ティアごとの強さ（バトルの計算だけ）：ティアが1つ下がるごとに、攻撃・防御・持久・バースト耐性が少しずつ下がる
-const TIER_POW = [1, 1, 0.92, 0.85, 0.78, 0.72];
-const tierPow = (pt: PartDef | undefined) => (pt ? (TIER_POW[pt.tier ?? 1] ?? 0.72) * (pt.bal ?? 1) : 1);
+const TIER_POW = [1, 1, 0.92, 0.85, 0.78, 0.72, 0.66];
+const tierPow = (pt: PartDef | undefined) => (pt ? (TIER_POW[pt.tier ?? 1] ?? 0.66) * (pt.bal ?? 1) : 1);
 // パーツのタイプ（アタック/ディフェンス/スタミナ/バランス）。書いていなければ性能から決める
 function partTypeOf(pt: PartDef): string {
   if (pt.type) return pt.type;
