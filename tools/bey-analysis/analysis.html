@@ -208,7 +208,7 @@ const M = {
   ptc:  { label: '取られたポイント率', bad: true, v: g => g.pc / Math.max(1, g.pe + g.pc) },
   use:  { label: '使用率', bad: false, v: (g, tot) => g.n / Math.max(1, tot) },
 };
-const rk = (g, m) => wilson(M[m].v(g) * g.n, g.n);
+const byRate = m => (a, b) => M[m].v(b) - M[m].v(a) || b.n - a.n; // 表に出している率の高い順（同じ率なら対戦数が多い順）。20戦未満は最初から出さない
 const mcell = (g, m, tot) => { const v = Math.round(M[m].v(g, tot) * 1000) / 10, s = m === 'use' ? v.toFixed(1) : Math.round(v); return `<div class="rate${M[m].bad ? ' bad' : ''}"><i style="width:${Math.max(2, m === 'use' ? v * 4 : v)}px"></i><b>${s}%</b></div>`; };
 const mBtns = (attr, keys, cur) => `<div class="tabs" style="margin:0 0 10px">${keys.map(k => `<button class="${k === cur ? 'on' : ''}" data-${attr}="${k}">${M[k].label}</button>`).join('')}</div>`;
 const PT_NOTE = `<div class="note" style="margin-top:10px;line-height:1.7">※ポイント率＝取ったポイント ÷（取ったポイント＋取られたポイント）</div>`;
@@ -242,19 +242,19 @@ const SEL = {}, FILTER = {};
 const PAGES = {
   '今週の最強カスタム': () => {
     const es = filtered('7'), m = SEL.wk || 'win';
-    const gs = group(es, e => e.key).filter(g => g.n >= minN()).sort((a, b) => rk(b, m) - rk(a, m)).slice(0, 10);
+    const gs = group(es, e => e.key).filter(g => g.n >= minN()).sort(byRate(m)).slice(0, 10);
     return `<div class="card"><h2>今週の最強カスタム TOP10</h2>${mBtns('wk', ['win', 'pt'], m)}${table(['#', 'カスタム', M[m].label], gs.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, m)]))}${PT_NOTE}</div>`;
   },
   'ランキング': () => {
     const es = filtered(), gs = group(es, e => e.key), m = SEL.rk || 'win';
-    const list = m === 'use' ? [...gs].sort((a, b) => b.n - a.n) : gs.filter(g => g.n >= minN()).sort((a, b) => rk(b, m) - rk(a, m));
+    const list = m === 'use' ? [...gs].sort((a, b) => b.n - a.n) : gs.filter(g => g.n >= minN()).sort(byRate(m));
     return `<div class="card"><h2>${M[m].label} TOP${topN()}</h2>${mBtns('rk', ['win', 'lose', 'pt', 'ptc', 'use'], m)}${table(['#', 'カスタム', M[m].label], list.slice(0, topN()).map((g, i) => [i + 1, esc(NAMES[g.key]), mcell(g, m, es.length)]))}${RK_NOTE}</div></div>`;
   },
   'フィニッシュ別': () => {
     const es = filtered(), f = SEL.fin || 'spin';
     // そのフィニッシュで勝った割合（そのカスタムの全対戦のうち）が高い順
     const gs = group(es, e => e.key).filter(g => g.n >= minN()).map(g => ({ ...g, fw: g.es.filter(e => e.win && e.finish === f).length }))
-      .sort((a, b) => wilson(b.fw, b.n) - wilson(a.fw, a.n)).slice(0, topN());
+      .sort((a, b) => b.fw / b.n - a.fw / a.n || b.n - a.n).slice(0, topN());
     return `<div class="card"><h2>フィニッシュ別 TOP${topN()}</h2>
     <div class="tabs" style="margin:0 0 10px">${FINS.map(k => `<button class="${k === f ? 'on' : ''}" data-fin="${k}">${FIN[k]}フィニッシュ</button>`).join('')}</div>
     ${table(['#', 'カスタム', FIN[f] + 'で勝つ率'], gs.map((g, i) => [i + 1, esc(NAMES[g.key]), rateCell(g.fw, g.n)]))}</div>`;
