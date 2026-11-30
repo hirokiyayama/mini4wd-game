@@ -2241,7 +2241,7 @@ export function Beyblade() {
         }
         { // エクストリームラインは1周ぐるっとあるので、乗り越える勢いがないと、リングの外には出ない
           const dn = Math.hypot(b.x, b.y), rr0 = ringRadiusAt(b.x, b.y);
-          if (!b.riding && b.prevD > 0 && b.prevD <= (b.prevRg ?? rr0) && dn > rr0) { // 前の位置でのリングの半径とくらべる（上の凹みへ横から回り込むときも、段で止まる）
+          if (!b.riding && b.dashT <= 0 && b.coast <= 0 && Math.hypot(b.vx, b.vy) < 450 && b.prevD > 0 && b.prevD <= (b.prevRg ?? rr0) && dn > rr0) { // ダッシュ中・ダッシュの勢いが残っているとき・スピードがついているときは、段を越えて凹みの上に入れる // 前の位置でのリングの半径とくらべる（上の凹みへ横から回り込むときも、段で止まる）
             // 段の向き（ラインのふちに直角な、外向きの向き）。上の凹みでは、ふちが斜めなので、その形に沿って向きを決める
             const th = Math.atan2(b.y, b.x), e = 0.01, fp = (ringRadiusAtAngle(th + e) - ringRadiusAtAngle(th - e)) / (2 * e);
             const ux = b.x / (dn || 1), uy = b.y / (dn || 1), tx = -uy, ty = ux;
