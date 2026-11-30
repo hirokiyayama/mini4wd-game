@@ -811,7 +811,7 @@ interface Bey {
   ph0: number; // 進路のゆれの位相
   dAt: number; // （未使用）
   calmT: number; // 凹みから戻ったあと、しばらくは、勢いをつけない時間
-  softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; prevRg?: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
+  softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; prevRg?: number; prevX?: number; prevY?: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
   outAng: number; prevTh: number; // リングの外側を回った角度（1周回ったら、次の動きに移る）
   postT: number; // ぶつかってからの、惰性で動く時間（この間は、ビットごとの円・楕円の動きを切る）
   eAng: number; er: number; // 平らな底のビットの楕円の向き・ひらべったさ
@@ -2242,11 +2242,15 @@ export function Beyblade() {
         { // エクストリームラインは1周ぐるっとあるので、乗り越える勢いがないと、リングの外には出ない
           const dn = Math.hypot(b.x, b.y), rr0 = ringRadiusAt(b.x, b.y);
           if (!b.riding && b.prevD > 0 && b.prevD <= (b.prevRg ?? rr0) && dn > rr0) { // 前の位置でのリングの半径とくらべる（上の凹みへ横から回り込むときも、段で止まる）
-            const ov = (b.vx * b.x + b.vy * b.y) / (dn || 1);
+            // 段の向き（ラインのふちに直角な、外向きの向き）。上の凹みでは、ふちが斜めなので、その形に沿って向きを決める
+            const th = Math.atan2(b.y, b.x), e = 0.01, fp = (ringRadiusAtAngle(th + e) - ringRadiusAtAngle(th - e)) / (2 * e);
+            const ux = b.x / (dn || 1), uy = b.y / (dn || 1), tx = -uy, ty = ux;
+            let nx = ux - (fp / (dn || 1)) * tx, ny = uy - (fp / (dn || 1)) * ty; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+            const ov = b.vx * nx + b.vy * ny;
             const wrongL = (b.x * b.vy - b.y * b.vx) * b.dir > 0; // ギアがかみ合わない向き（右回転の時計回りなど）は、段を乗り越えにくい
             if (ov < 440 * TT(b).exitResist * (wrongL ? 1.4 : 1) && !endedRef.current === true) {
-              b.vx -= 1.4 * ov * (b.x / dn); b.vy -= 1.4 * ov * (b.y / dn);
-              b.x *= (rr0 - 0.5) / dn; b.y *= (rr0 - 0.5) / dn;
+              if (ov > 0) { b.vx -= 1.4 * ov * nx; b.vy -= 1.4 * ov * ny; } // 段に当たって、ふちに沿うように少し跳ね返る（ふちに沿う向きの勢いはそのまま）
+              if (b.prevX !== undefined && b.prevY !== undefined) { b.x = b.prevX; b.y = b.prevY; } else { b.x *= (rr0 - 0.5) / dn; b.y *= (rr0 - 0.5) / dn; } // 段の手前（1つ前の位置）にもどす
             }
           }
           // 中心の円の模様にも、少し段がある：外へ出るときは少し勢いをとられ、内へ入るときは少し落ちる
@@ -2258,7 +2262,7 @@ export function Beyblade() {
               b.vx += ux2 * dv; b.vy += uy2 * dv;
             }
           }
-          b.prevD = Math.hypot(b.x, b.y); b.prevRg = ringRadiusAt(b.x, b.y);
+          b.prevD = Math.hypot(b.x, b.y); b.prevRg = ringRadiusAt(b.x, b.y); b.prevX = b.x; b.prevY = b.y;
         }
         { // リングよりも外側（壁との間）には、とどまれない：内側へ押し戻される（出口の手前は除く）
           const dd = Math.hypot(b.x, b.y);
