@@ -811,7 +811,7 @@ interface Bey {
   ph0: number; // 進路のゆれの位相
   dAt: number; // （未使用）
   calmT: number; // 凹みから戻ったあと、しばらくは、勢いをつけない時間
-  softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
+  softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; prevRg?: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
   outAng: number; prevTh: number; // リングの外側を回った角度（1周回ったら、次の動きに移る）
   postT: number; // ぶつかってからの、惰性で動く時間（この間は、ビットごとの円・楕円の動きを切る）
   eAng: number; er: number; // 平らな底のビットの楕円の向き・ひらべったさ
@@ -2241,7 +2241,7 @@ export function Beyblade() {
         }
         { // エクストリームラインは1周ぐるっとあるので、乗り越える勢いがないと、リングの外には出ない
           const dn = Math.hypot(b.x, b.y), rr0 = ringRadiusAt(b.x, b.y);
-          if (!b.riding && b.prevD > 0 && b.prevD <= rr0 && dn > rr0) {
+          if (!b.riding && b.prevD > 0 && b.prevD <= (b.prevRg ?? rr0) && dn > rr0) { // 前の位置でのリングの半径とくらべる（上の凹みへ横から回り込むときも、段で止まる）
             const ov = (b.vx * b.x + b.vy * b.y) / (dn || 1);
             const wrongL = (b.x * b.vy - b.y * b.vx) * b.dir > 0; // ギアがかみ合わない向き（右回転の時計回りなど）は、段を乗り越えにくい
             if (ov < 440 * TT(b).exitResist * (wrongL ? 1.4 : 1) && !endedRef.current === true) {
@@ -2258,7 +2258,7 @@ export function Beyblade() {
               b.vx += ux2 * dv; b.vy += uy2 * dv;
             }
           }
-          b.prevD = Math.hypot(b.x, b.y);
+          b.prevD = Math.hypot(b.x, b.y); b.prevRg = ringRadiusAt(b.x, b.y);
         }
         { // リングよりも外側（壁との間）には、とどまれない：内側へ押し戻される（出口の手前は除く）
           const dd = Math.hypot(b.x, b.y);
