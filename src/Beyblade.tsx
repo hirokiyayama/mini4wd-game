@@ -31,7 +31,7 @@ const ringRadiusAt = (x: number, y: number) => ringRadiusAtAngle(Math.atan2(y, x
 const DROP_VIEW = RING_R * 0.5 + 12 + BEY_R; // 薄い色で見せる範囲（ベイの体がおさまる大きさ。実際に落とせる中心の範囲 DROP_R より広い）
 const DROP_R = RING_R * 0.5 + 12, DROP_TOP = 0; // 上の凹みのあたりも、半円でつなげて落とせる
 // ---- 斜めから見た画面：動きの計算は真上から見た平面のまま、描くときだけ、手前（下側）の少し上から見た形に変換する ----
-const VIEW_A = 0.72, VIEW_Z0 = 2400; // 傾き（0で真上から）・カメラまでの距離（小さいほど遠近感が強い）
+const VIEW_A = 0.55, VIEW_Z0 = 2400; // 傾き（0で真上から）・カメラまでの距離（小さいほど遠近感が強い）
 const vk0 = (y: number) => VIEW_Z0 / (VIEW_Z0 - y * Math.sin(VIEW_A)); // その奥行きでの大きさの倍率（奥ほど小さい）
 const VIEW_FIT = (() => { const yt = -350, yb = 350, pt = yt * Math.cos(VIEW_A) * vk0(yt), pb = yb * Math.cos(VIEW_A) * vk0(yb), g = Math.min((H - 24) / (pb - pt), 372 / (350 * vk0(yb))); return { g, cy: (H - (pb - pt) * g) / 2 - pt * g }; })(); // いちばん手前の幅も、元の真上の絵の幅に収める
 const vk = (y: number) => VIEW_FIT.g * vk0(y);
