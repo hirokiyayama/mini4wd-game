@@ -1972,7 +1972,7 @@ export function Beyblade() {
           const tc = Math.max(b.outPhi - lim2, Math.min(b.outPhi + lim2, th));
           const wr = wallAt(tc, R), rr = Math.max(wr + 4, Math.min(wr + 26, Math.hypot(b.x, b.y)));
           b.x = Math.sin(tc) * rr; b.y = Math.cos(tc) * rr;
-          b.spin = Math.max(0, b.spin - 60 * t.decay * DT * 6 * 0.2);
+          b.spin = Math.max(0, b.spin - 60 * t.decay * DT * 6 * 0.2 - b.spinMax * 0.1 * DT); // ゾーンに長くいるほど、持久を多く使う（1秒で最大回転の約1割）
           continue;
         }
         b.dashT = Math.max(0, b.dashT - DT);
@@ -2474,8 +2474,10 @@ export function Beyblade() {
             const f = Math.max(0, Math.min(1, (ratio - 0.35) / 0.55));
             const pr = bey.retCount >= 1 ? 0 : Math.min(0.8, 0.28 * f * TYPES[bey.type].comeback);
             beys[1 - i].knockT = 0; // 相手を場外へ飛ばした側：その反動で壁に当たっても、「飛ばされて壁に当たった」扱いで持久を削らない
-            bey.outT = 0.9; bey.outKind = k; bey.outPhi = k === 'extreme' ? 0 : Math.sign(bey.x || 1) * OVER_PHI;
+            bey.outKind = k; bey.outPhi = k === 'extreme' ? 0 : Math.sign(bey.x || 1) * OVER_PHI;
             bey.retPlan = Math.random() < pr;
+            // 戻ってくるまでの時間はランダム：すぐ戻るときもあれば、なかなか戻らないときもある（短めが多い）
+            bey.outT = bey.retPlan ? 0.4 + Math.pow(Math.random(), 1.6) * 2.8 : 0.9;
             bey.vx *= 0.35; bey.vy *= 0.35; bey.riding = false; bey.holdT = 0;
             return;
           }
