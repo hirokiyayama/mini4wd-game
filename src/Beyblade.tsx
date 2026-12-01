@@ -31,7 +31,7 @@ const ringRadiusAt = (x: number, y: number) => ringRadiusAtAngle(Math.atan2(y, x
 const DROP_VIEW = RING_R * 0.5 + 12 + BEY_R; // 薄い色で見せる範囲（ベイの体がおさまる大きさ。実際に落とせる中心の範囲 DROP_R より広い）
 const DROP_R = RING_R * 0.5 + 12, DROP_TOP = 0; // 上の凹みのあたりも、半円でつなげて落とせる
 // ---- 斜めから見た画面：動きの計算は真上から見た平面のまま、描くときだけ、手前（下側）の少し上から見た形に変換する ----
-const VIEW_A = 0.55, VIEW_Z0 = 2400; // 傾き（0で真上から）・カメラまでの距離（小さいほど遠近感が強い）
+const VIEW_A = 0.62, VIEW_Z0 = 2400; // 傾き（0で真上から）・カメラまでの距離（小さいほど遠近感が強い）
 const vk0 = (y: number) => VIEW_Z0 / (VIEW_Z0 - y * Math.sin(VIEW_A)); // その奥行きでの大きさの倍率（奥ほど小さい）
 const VIEW_FIT = (() => { const yt = -350, yb = 350, pt = yt * Math.cos(VIEW_A) * vk0(yt), pb = yb * Math.cos(VIEW_A) * vk0(yb), g = Math.min((H - 24) / (pb - pt), 372 / (350 * vk0(yb))); return { g, cy: (H - (pb - pt) * g) / 2 - pt * g }; })(); // いちばん手前の幅も、元の真上の絵の幅に収める
 const vk = (y: number) => VIEW_FIT.g * vk0(y);
@@ -2670,23 +2670,37 @@ export function Beyblade() {
         if (b.knockT > 0 || (b.postT ?? 1) < 0.6) { tilt = Math.max(tilt, 0.28); dir = Math.atan2(b.vy, b.vx) + Math.PI; }
         if (b.riding || b.dashT > 0) { tilt = Math.max(tilt, 0.2); dir = Math.atan2(b.y, b.x); }
         if (b.spin <= 0) tilt = 0.5;
-        const hgt = it.r * 0.55; // ベイの厚み（床から上面までの高さ）
-        const fl = proj(it.x, it.y), top = proj(it.x + Math.cos(dir) * Math.sin(tilt) * hgt * 0.6, it.y + Math.sin(dir) * Math.sin(tilt) * hgt * 0.6, hgt * Math.cos(tilt));
+        const sc = it.r / BEY_R; // バレットは小さい
+        const hBit = 38 * sc, hRat = 14 * sc, hBld = 12 * sc; // 高さ：ビット（軸先）・ラチェット・ブレードの厚み
+        const fl = proj(it.x, it.y);
+        // 軸にそった高さ z の点（傾いているぶん、床の上で傾きの向きへずれる）
+        const at = (z: number) => proj(it.x + Math.cos(dir) * Math.sin(tilt) * z, it.y + Math.sin(dir) * Math.sin(tilt) * z, z * Math.cos(tilt));
         // 影（床の上）
         sctx.save(); sctx.translate(fl.x, fl.y); sctx.scale(k, k * Math.cos(VIEW_A));
-        sctx.fillStyle = 'rgba(0,0,0,0.35)'; sctx.beginPath(); sctx.ellipse(3, 4, it.r * 1.02, it.r * 1.02, 0, 0, Math.PI * 2); sctx.fill();
+        sctx.fillStyle = 'rgba(0,0,0,0.35)'; sctx.beginPath(); sctx.ellipse(2, 3, it.r * 0.95, it.r * 0.95, 0, 0, Math.PI * 2); sctx.fill();
         sctx.restore();
         // 円盤を床に平行な形で傾けて、斜めから見た形に変換する行列（床の向き → 画面）
         const ca = Math.cos(VIEW_A), sa = Math.sin(VIEW_A), cd = Math.cos(dir), sd = Math.sin(dir), ct = Math.cos(tilt), st = Math.sin(tilt);
-        // 円盤の上の点 (u,v) → 床の座標 (u',v') と高さ hz：傾きの向き dir に沿って傾ける
         const m = (u: number, v: number) => { const a1 = u * cd + v * sd, a2 = -u * sd + v * cd; const x1 = a1 * ct, z1 = a1 * st; return { x: x1 * cd - a2 * sd, y: x1 * sd + a2 * cd, z: z1 }; };
         const ex = m(1, 0), ey = m(0, 1);
-        const tf = (c: CanvasRenderingContext2D, ox: number, oy: number) => c.setTransform(k * ex.x, k * (ex.y * ca - ex.z * sa), k * ey.x, k * (ey.y * ca - ey.z * sa), ox, oy);
-        // 側面（厚み）：上面を少しずつ下にずらして重ねる
-        const ox0 = fl.x, oy0 = fl.y, ox1 = top.x, oy1 = top.y;
+        const tf = (c: CanvasRenderingContext2D, z: number) => { const o = at(z); c.setTransform(k * ex.x, k * (ex.y * ca - ex.z * sa), k * ey.x, k * (ey.y * ca - ey.z * sa), o.x, o.y); };
+        const disc = (z: number, rad: number, fill: string) => { tf(sctx, z); sctx.fillStyle = fill; sctx.beginPath(); sctx.arc(0, 0, rad, 0, Math.PI * 2); sctx.fill(); };
         sctx.save();
-        for (let s2 = 0; s2 < 4; s2++) { const f = s2 / 4; tf(sctx, ox0 + (ox1 - ox0) * f, oy0 + (oy1 - oy0) * f); sctx.fillStyle = s2 === 0 ? '#1b1f2a' : '#2b3140'; sctx.beginPath(); sctx.arc(0, 0, it.r * (0.55 + 0.4 * f), 0, Math.PI * 2); sctx.fill(); }
-        tf(sctx, ox1, oy1);
+        // ビット（軸先）：床に立つ先から、上へ太くなる
+        const bitR = 10 * sc;
+        for (let j = 0; j <= 6; j++) { const f = j / 6; disc(hBit * f, 2.5 * sc + (bitR - 2.5 * sc) * Math.sqrt(f), j === 6 ? '#e6e9ef' : j < 2 ? '#9aa2b1' : '#c4cad4'); }
+        // ラチェット：歯車の形の輪
+        for (let j = 0; j <= 4; j++) {
+          tf(sctx, hBit + (hRat * j) / 4);
+          sctx.fillStyle = j === 4 ? "#8a93a6" : "#566072";
+          sctx.beginPath();
+          const nT = 10, r0 = 17 * sc, r1 = 20 * sc;
+          for (let q = 0; q < nT * 2; q++) { const an = (q / (nT * 2)) * Math.PI * 2 + b.vAng, rr2 = q % 2 ? r0 : r1; if (q) sctx.lineTo(Math.cos(an) * rr2, Math.sin(an) * rr2); else sctx.moveTo(Math.cos(an) * rr2, Math.sin(an) * rr2); }
+          sctx.closePath(); sctx.fill();
+        }
+        // ブレードの側面（厚み）
+        for (let j = 0; j < 3; j++) disc(hBit + hRat + (hBld * j) / 3, it.r * (0.82 + 0.06 * j), j === 0 ? '#1b1f2a' : '#2b3140');
+        tf(sctx, hBit + hRat + hBld);
         it.paint(sctx);
         sctx.restore();
         sctx.setTransform(1, 0, 0, 1, 0, 0);
