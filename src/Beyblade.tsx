@@ -30,13 +30,6 @@ const ringRadiusAt = (x: number, y: number) => ringRadiusAtAngle(Math.atan2(y, x
 // （外側に落とすと、すぐリングに乗ってダッシュしてしまうため）
 const DROP_VIEW = RING_R * 0.5 + 12 + BEY_R; // 薄い色で見せる範囲（ベイの体がおさまる大きさ。実際に落とせる中心の範囲 DROP_R より広い）
 const DROP_R = RING_R * 0.5 + 12, DROP_TOP = 0; // 上の凹みのあたりも、半円でつなげて落とせる
-// ---- 斜めから見た画面：動きの計算は真上から見た平面のまま、描くときだけ、手前（下側）の少し上から見た形に変換する ----
-const VIEW_A = 0.62, VIEW_Z0 = 2400; // 傾き（0で真上から）・カメラまでの距離（小さいほど遠近感が強い）
-const vk0 = (y: number) => VIEW_Z0 / (VIEW_Z0 - y * Math.sin(VIEW_A)); // その奥行きでの大きさの倍率（奥ほど小さい）
-const VIEW_FIT = (() => { const yt = -350, yb = 350, pt = yt * Math.cos(VIEW_A) * vk0(yt), pb = yb * Math.cos(VIEW_A) * vk0(yb), g = Math.min((H - 24) / (pb - pt), 372 / (350 * vk0(yb))); return { g, cy: (H - (pb - pt) * g) / 2 - pt * g }; })(); // いちばん手前の幅も、元の真上の絵の幅に収める
-const vk = (y: number) => VIEW_FIT.g * vk0(y);
-const proj = (x: number, y: number, h = 0) => { const k = vk(y); return { x: W / 2 + x * k, y: VIEW_FIT.cy + y * Math.cos(VIEW_A) * k - h * Math.sin(VIEW_A) * k, k }; }; // h：床からの高さ
-const unproj = (sx: number, sy: number) => { const u = (sy - VIEW_FIT.cy) / (VIEW_FIT.g * Math.cos(VIEW_A) * VIEW_Z0); const y = (u * VIEW_Z0) / (1 + u * Math.sin(VIEW_A)); return { x: (sx - W / 2) / vk(y), y }; };
 const inDrop = <T extends { x: number; y: number }>(p: T): T => {
   let d = Math.hypot(p.x, p.y), th = Math.atan2(p.y, p.x);
   const fromTop = Math.atan2(Math.sin(th + Math.PI / 2), Math.cos(th + Math.PI / 2)); // 真上からの角度（右が＋）
@@ -1579,7 +1572,10 @@ export function Beyblade() {
 
   const toStadium = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    return unproj((e.clientX - rect.left) * (W / rect.width), (e.clientY - rect.top) * (H / rect.height)); // 斜めの画面の位置 → スタジアムの平面の位置
+    return {
+      x: (e.clientX - rect.left) * (W / rect.width) - CX,
+      y: (e.clientY - rect.top) * (H / rect.height) - CY,
+    };
   };
   // タップで落とす場所を決め、ドラッグで走らせる向きを決める
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1900,8 +1896,6 @@ export function Beyblade() {
     const canvas = canvasRef.current;
     if (!canvasOn || !canvas) return;
     const ctx = canvas.getContext('2d')!;
-    const sctx = ctx; // 画面（斜めから見た形）。床の絵は、いったん真上から見た形で別のキャンバスに描いてから、斜めに変換して貼る
-    const floorCv = document.createElement('canvas'); floorCv.width = W; floorCv.height = H; const fctx = floorCv.getContext('2d')!;
     const timeScale = Number(new URLSearchParams(window.location.search).get('speed')) || 1.5; // ふだんの速さ：ベイの動きは1.5倍（計算は同じなので、強さのバランスは変わらない）
     let raf = 0;
     let last = performance.now();
@@ -2494,8 +2488,6 @@ export function Beyblade() {
     };
 
     const draw = () => {
-      const ctx = fctx; // 床（真上から見た形）
-      const bodies: { x: number; y: number; r: number; b: Bey; paint: (c: CanvasRenderingContext2D) => void }[] = []; // ベイの本体は、あとで斜めの画面に立てて描く
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = '#04071a'; ctx.fillRect(0, 0, W, H);
       ctx.save();
@@ -2534,11 +2526,16 @@ export function Beyblade() {
             for (const q of b.trail) ctx.lineTo(q.x, q.y);
             ctx.stroke();
           }
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.beginPath(); ctx.ellipse(3, 5, BEY_R, BEY_R * 0.85, 0, 0, Math.PI * 2); ctx.fill();
           { // 絵の回転：1回の画面の更新で回す角度を、羽根と羽根の間の角度の約3分の1までにする（速く回っているときに、止まって見えたり逆に回って見えたりしないように）。速さは残像で見せる
             const rt = Math.max(0, b.spin / b.spinMax), w = b.spin > 0 ? 2 + 75 * Math.pow(rt, 1.5) : 0;
             b.vAng += t.spinDir * Math.min(w * visDt, 0.36 * (Math.PI * 2) / t.blades);
           }
-          bodies.push({ x: b.x, y: b.y, r: BEY_R, b, paint: c => drawBey(c, b.isBody ? '#3b82f6' : t.color, i === 0 ? '#38b6ff' : '#ff3ea5', b.vAng, Math.max(0, b.spin / b.spinMax), i === 0 ? '#fff' : '#ffb4b4', t.blades, b.isBody ? (SPRITES.bulletB ?? (SPRITES.bulletB = loadImg('bulletB')) ?? paintedSprite('bulletB', '#3b82f6')) : t.sprite, t.spinDir) }); // バレットグリフォンの本体は、分かれたら青で描く（画像あり版は本体の写真）
+          drawBey(ctx, b.isBody ? '#3b82f6' : t.color, i === 0 ? '#38b6ff' : '#ff3ea5', b.vAng, Math.max(0, b.spin / b.spinMax), i === 0 ? '#fff' : '#ffb4b4', t.blades, b.isBody ? (SPRITES.bulletB ?? (SPRITES.bulletB = loadImg('bulletB')) ?? paintedSprite('bulletB', '#3b82f6')) : t.sprite, t.spinDir); // バレットグリフォンの本体は、分かれたら青で描く（画像あり版は本体の写真）
+          ctx.restore();
         });
         beys.forEach((b, i) => { // バレットグリフォンから分かれたバレット
           const q = b.blt; if (!q || q.dead) return;
@@ -2546,10 +2543,14 @@ export function Beyblade() {
             ctx.strokeStyle = q.dashT > 0 || q.riding ? 'rgba(255,140,0,0.7)' : 'rgba(200,215,240,0.3)'; ctx.lineWidth = q.dashT > 0 || q.riding ? 7 : 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
             ctx.beginPath(); ctx.moveTo(q.trail[0].x, q.trail[0].y); for (const p of q.trail) ctx.lineTo(p.x, p.y); ctx.stroke();
           }
+          ctx.save(); ctx.translate(q.x, q.y);
+          if (q.out) ctx.globalAlpha = Math.max(0, Math.min(1, q.outT / 0.8));
+          ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(2, 4, BLT_R, BLT_R * 0.85, 0, 0, Math.PI * 2); ctx.fill();
           const rt = Math.max(0, q.spin / q.spinMax), w = q.spin > 0 ? 2 + 75 * Math.pow(rt, 1.5) : 0, col = TYPES[b.type].color;
           q.vAng += q.dir * Math.min(w * visDt, 0.36 * (Math.PI * 2) / 3);
-          const alpha = q.out ? Math.max(0, Math.min(1, q.outT / 0.8)) : 1;
-          bodies.push({ x: q.x, y: q.y, r: BLT_R, b: q, paint: c => { c.globalAlpha *= alpha; c.scale(BLT_R / BEY_R, BLT_R / BEY_R); drawBey(c, col, i === 0 ? '#38b6ff' : '#ff3ea5', q.vAng, rt, i === 0 ? '#fff' : '#ffb4b4', 3, SPRITES.bulletP ?? (SPRITES.bulletP = loadImg('bulletP')) ?? paintedSprite('bulletP', col, BEY_R / BLT_R), q.dir); } });
+          ctx.scale(BLT_R / BEY_R, BLT_R / BEY_R);
+          drawBey(ctx, col, i === 0 ? '#38b6ff' : '#ff3ea5', q.vAng, rt, i === 0 ? '#fff' : '#ffb4b4', 3, SPRITES.bulletP ?? (SPRITES.bulletP = loadImg('bulletP')) ?? paintedSprite('bulletP', col, BEY_R / BLT_R), q.dir);
+          ctx.restore();
         });
       }
       // 落とす場所・向き・シュート方法のプレビュー（スタート時は相手のものも見える）
@@ -2653,62 +2654,9 @@ export function Beyblade() {
       }
       ctx.restore();
 
-      // ---- 斜めの画面に描く：床を1行ずつ、奥ほど小さく・つぶして貼る ----
-      sctx.fillStyle = '#04071a'; sctx.fillRect(0, 0, W, H);
-      { const step = 2;
-        for (let ys = 0; ys < H; ys += step) {
-          const y0 = ys - CY, a = proj(0, y0), b2 = proj(0, y0 + step);
-          sctx.drawImage(floorCv, 0, ys, W, step, W / 2 - (W / 2) * a.k, a.y, W * a.k, b2.y - a.y + 0.6);
-        }
-      }
-      // ベイ：奥から順に、厚み・影・傾きをつけて立てて描く
-      bodies.sort((p, q) => p.y - q.y);
-      for (const it of bodies) {
-        const b = it.b, rt = Math.max(0, b.spin / b.spinMax), k = vk(it.y);
-        // 傾き：回転が落ちるとふらつく（みそすり）／ぶつかった直後は大きく傾く／ラインを走っているときは外へ傾く
-        let tilt = 0.06 + 0.32 * Math.pow(1 - rt, 2.2), dir = b.age * (3 + 9 * rt) * b.dir;
-        if (b.knockT > 0 || (b.postT ?? 1) < 0.6) { tilt = Math.max(tilt, 0.28); dir = Math.atan2(b.vy, b.vx) + Math.PI; }
-        if (b.riding || b.dashT > 0) { tilt = Math.max(tilt, 0.2); dir = Math.atan2(b.y, b.x); }
-        if (b.spin <= 0) tilt = 0.5;
-        const sc = it.r / BEY_R; // バレットは小さい
-        const hBit = 38 * sc, hRat = 14 * sc, hBld = 12 * sc; // 高さ：ビット（軸先）・ラチェット・ブレードの厚み
-        const fl = proj(it.x, it.y);
-        // 軸にそった高さ z の点（傾いているぶん、床の上で傾きの向きへずれる）
-        const at = (z: number) => proj(it.x + Math.cos(dir) * Math.sin(tilt) * z, it.y + Math.sin(dir) * Math.sin(tilt) * z, z * Math.cos(tilt));
-        // 影（床の上）
-        sctx.save(); sctx.translate(fl.x, fl.y); sctx.scale(k, k * Math.cos(VIEW_A));
-        sctx.fillStyle = 'rgba(0,0,0,0.35)'; sctx.beginPath(); sctx.ellipse(2, 3, it.r * 0.95, it.r * 0.95, 0, 0, Math.PI * 2); sctx.fill();
-        sctx.restore();
-        // 円盤を床に平行な形で傾けて、斜めから見た形に変換する行列（床の向き → 画面）
-        const ca = Math.cos(VIEW_A), sa = Math.sin(VIEW_A), cd = Math.cos(dir), sd = Math.sin(dir), ct = Math.cos(tilt), st = Math.sin(tilt);
-        const m = (u: number, v: number) => { const a1 = u * cd + v * sd, a2 = -u * sd + v * cd; const x1 = a1 * ct, z1 = a1 * st; return { x: x1 * cd - a2 * sd, y: x1 * sd + a2 * cd, z: z1 }; };
-        const ex = m(1, 0), ey = m(0, 1);
-        const tf = (c: CanvasRenderingContext2D, z: number) => { const o = at(z); c.setTransform(k * ex.x, k * (ex.y * ca - ex.z * sa), k * ey.x, k * (ey.y * ca - ey.z * sa), o.x, o.y); };
-        const disc = (z: number, rad: number, fill: string) => { tf(sctx, z); sctx.fillStyle = fill; sctx.beginPath(); sctx.arc(0, 0, rad, 0, Math.PI * 2); sctx.fill(); };
-        sctx.save();
-        // ビット（軸先）：床に立つ先から、上へ太くなる
-        const bitR = 10 * sc;
-        for (let j = 0; j <= 6; j++) { const f = j / 6; disc(hBit * f, 2.5 * sc + (bitR - 2.5 * sc) * Math.sqrt(f), j === 6 ? '#e6e9ef' : j < 2 ? '#9aa2b1' : '#c4cad4'); }
-        // ラチェット：歯車の形の輪
-        for (let j = 0; j <= 4; j++) {
-          tf(sctx, hBit + (hRat * j) / 4);
-          sctx.fillStyle = j === 4 ? "#8a93a6" : "#566072";
-          sctx.beginPath();
-          const nT = 10, r0 = 17 * sc, r1 = 20 * sc;
-          for (let q = 0; q < nT * 2; q++) { const an = (q / (nT * 2)) * Math.PI * 2 + b.vAng, rr2 = q % 2 ? r0 : r1; if (q) sctx.lineTo(Math.cos(an) * rr2, Math.sin(an) * rr2); else sctx.moveTo(Math.cos(an) * rr2, Math.sin(an) * rr2); }
-          sctx.closePath(); sctx.fill();
-        }
-        // ブレードの側面（厚み）
-        for (let j = 0; j < 3; j++) disc(hBit + hRat + (hBld * j) / 3, it.r * (0.82 + 0.06 * j), j === 0 ? '#1b1f2a' : '#2b3140');
-        tf(sctx, hBit + hRat + hBld);
-        it.paint(sctx);
-        sctx.restore();
-        sctx.setTransform(1, 0, 0, 1, 0, 0);
-      }
-
       if (flashRef.current > 0.01) {
-        sctx.fillStyle = `rgba(255,255,255,${flashRef.current * 0.3})`;
-        sctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = `rgba(255,255,255,${flashRef.current * 0.3})`;
+        ctx.fillRect(0, 0, W, H);
         flashRef.current *= 0.85;
       }
 
