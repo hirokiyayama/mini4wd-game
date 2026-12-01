@@ -1972,7 +1972,7 @@ export function Beyblade() {
           const tc = Math.max(b.outPhi - lim2, Math.min(b.outPhi + lim2, th));
           const wr = wallAt(tc, R), rr = Math.max(wr + 4, Math.min(wr + 26, Math.hypot(b.x, b.y)));
           b.x = Math.sin(tc) * rr; b.y = Math.cos(tc) * rr;
-          b.spin = Math.max(0, b.spin - 60 * t.decay * DT * 6 * 0.2 - b.spinMax * 0.1 * DT); // ゾーンに長くいるほど、持久を多く使う（1秒で最大回転の約1割）
+          b.spin = Math.max(0, b.spin - 60 * t.decay * DT * 6 * 0.2 - b.spinMax * 0.22 * DT); // ゾーンに長くいるほど、持久を多く使う（1秒で最大回転の約2割。ふだんの約20倍。3秒も居れば、戻ってもすぐ止まる）
           continue;
         }
         b.dashT = Math.max(0, b.dashT - DT);
