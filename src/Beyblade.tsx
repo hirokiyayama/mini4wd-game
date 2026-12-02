@@ -475,6 +475,16 @@ function track(name: string, params: Record<string, string> = {}) {
   try { (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('event', name, params); } catch { /* 計測に失敗しても遊べるように */ }
 }
 
+// 結果をXでシェアする（投稿画面を開くだけ。投稿するかは本人が決める）
+const SHARE_URL = 'https://beylog.com/simulator/';
+const customText = (c: Custom) => [bladeById(c.blade).name + (c.low ? '（ロー）' : ''), isInt(c) ? '' : pick(RATCHETS, c.ratchet).name, pick(BITS, c.bit).name].filter(Boolean).join(' ');
+function shareX(text: string, where: string) {
+  track('share_x', { where });
+  const u = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SHARE_URL)}&hashtags=${encodeURIComponent('ベイブレードX,ベイろぐ')}`;
+  try { window.open(u, '_blank', 'noopener'); } catch { /* 開けなくても遊べるように */ }
+}
+const xb: React.CSSProperties = { padding: '9px 18px', fontSize: 15, fontWeight: 800, borderRadius: 8, border: '1px solid #555', background: '#000', color: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' };
+
 // ---- 対戦結果の記録（分析用・画面には何も出さない） ----
 // bey.html / bey-personal.html の window.__BEY_LOG_URL（ベイろぐのWordPressのプラグイン）に送る。空なら送らない
 const RSTAT = { hits: 0, lastHit: -9, firstHit: -1, t0: 0, simT: 0 }; // 1ラウンドのぶつかった回数・最初にぶつかった時間（時間はバトルの中の秒）
@@ -3286,6 +3296,13 @@ export function Beyblade() {
                   <span style={{ fontSize: 13, opacity: 0.85 }}>優勝</span>
                   <div style={{ color: '#ffd740', textShadow: '0 2px 10px #000' }}><NameBlock e={t.entrants[t.champion]} nameSize={24} catchSize={11} /></div>
                   <span style={{ fontSize: 12.5, opacity: 0.75 }}>{t.entrants.some(e => e.human) && (t.entrants[t.champion].human ? 'おめでとう！' : 'プレイヤーは敗退しました')}</span>
+                  {t.entrants.some(e => e.human) && (() => {
+                    const ch = t.entrants[t.champion], head = `ベイブレードX シミュレーターのトーナメント（${t.entrants.length}人・${t.fmt === '3v3' ? '3on3' : '1on1'}）`;
+                    const text = ch.human
+                      ? `${head}で${t.entrants.filter(e => e.human).length > 1 ? `${ch.name}が` : ''}優勝！\nカスタム：${ch.deck.map(customText).join('／')}`
+                      : `${head}に挑戦！\n優勝は${ch.name}（${ch.deck.map(customText).join('／')}）`;
+                    return <button style={xb} onClick={() => shareX(text, 'tournament')}>𝕏 結果をシェア</button>;
+                  })()}
                 </div>
               ) : cur ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '3px 10px', borderRadius: 10, border: '2px solid #ffd740', background: '#14204f', minHeight: headH - 12 }}>
@@ -3343,7 +3360,10 @@ export function Beyblade() {
                       {online === 'guest' ? <div style={{ fontSize: 14 * cs + 4 }}>ホストの操作を待っています…</div>
                         : gameMode === 'tournament'
                         ? <button style={yb} onClick={() => finishTourMatch(message.winner)}>次へ（トーナメント表）</button>
-                        : <button style={yb} onClick={() => { if (online) { sendOn({ t: 'toSelect' }); setGuestInfo(null); setSelfReady(false); } setPhase('select'); }}>もう一度</button>}
+                        : <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                            <button style={yb} onClick={() => { if (online) { sendOn({ t: 'toSelect' }); setGuestInfo(null); setSelfReady(false); } setPhase('select'); }}>もう一度</button>
+                            {vs === 'cpu' && !online && <button style={xb} onClick={() => shareX(`ベイブレードX シミュレーターでCPUに${message.winner === 'me' ? '勝利！' : '挑戦！'}（${score.me}-${score.cpu}）\nカスタム：${deck.me.map(customText).join('／')}`, 'cpu')}>𝕏 結果をシェア</button>}
+                          </div>}
                     </>
                   ) : (
                     online === 'guest' ? <div style={{ fontSize: 14 * cs + 4 }}>ホストの操作を待っています…</div> : <button style={yb} onClick={nextRound}>次のラウンド</button>
