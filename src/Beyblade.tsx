@@ -2986,8 +2986,8 @@ export function Beyblade() {
           <div style={{ flex: '0 0 auto', padding: '3px 6px', borderRadius: 6, background: '#0a1030', border: '1px solid #2a3566', fontSize: 11, lineHeight: 1.35 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 8px', alignItems: 'baseline' }}>
               <b style={{ color: sel.color ?? '#fff', fontSize: 12 }}>{sel.name}</b>
-              {STAT_LABELS.filter(([k]) => sel.s[k] !== undefined).map(([k, label]) => <span key={k}>{label} <b>{sel.op && sel.op.def[k] !== sel.op.atk[k] ? `${sel.op.def[k]}/${sel.op.atk[k]}` : sel.s[k]}</b></span>)}{sel.op && <span style={{ opacity: 0.8 }}>（防御モード/攻撃モード）</span>}
-              {sel.height !== undefined && <span>高さ <b>{sel.height}</b></span>}
+              {STAT_LABELS.filter(([k]) => sel.s[k] !== undefined).map(([k, label]) => <span key={k}>{label} <b>{sel.op && sel.op.def[k] !== sel.op.atk[k] ? `${sel.op.def[k]}/${sel.op.atk[k]}` : sel.low && sel.low.s[k] !== undefined && sel.low.s[k] !== sel.s[k] ? `${sel.s[k]}/${sel.low.s[k]}` : sel.s[k]}</b></span>)}{sel.op && <span style={{ opacity: 0.8 }}>（防御モード/攻撃モード）</span>}{sel.low && <span style={{ opacity: 0.8 }}>（ノーマル/ロー）</span>}
+              {sel.height !== undefined && <span>高さ <b>{sel.low && sel.low.height !== sel.height ? `${sel.height}/${sel.low.height}` : sel.height}</b></span>}
               <span style={{ opacity: 0.8 }}>{sel.weight}g</span>
             </div>
             {sel.desc && <div style={{ opacity: 0.75, lineHeight: 1.3 }}>{sel.desc}</div>}
