@@ -3230,7 +3230,7 @@ export function Beyblade() {
             ) : (
               <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 8 }}>
                 <div style={{ flex: '0 0 150px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: 6, borderRadius: 10, background: '#0a1030', border: '2px solid #2a3566', overflow: 'hidden' }}>
-                  <canvas ref={previewRef} width={170} height={170} style={{ width: 92, height: 92, flex: '0 0 auto' }} />
+                  <canvas ref={previewRef} width={170} height={170} style={(() => { const nTog = (bladeById(custom.blade).low ? 1 : 0) + (pick(BITS, custom.bit).op ? 1 : 0), sz = nTog >= 2 ? 56 : nTog ? 78 : 92; return { width: sz, height: sz, flex: '0 0 auto' }; })()} /> {/* 切り替えボタン（ヘルズネザーの高さ・Opのモード）があるときは、画像を小さくして、ボタンが下で切れないようにする */}
                   <div style={{ fontWeight: 900, fontSize: 13, color: myBey.color, textAlign: 'center', lineHeight: 1.2, }}>{(() => { const w = myBey.name.split(' '), n = isInt(custom) ? 1 : 2; return <><span>{w.slice(0, -n).join(' ')}</span> <span style={{ whiteSpace: 'nowrap' }}>{w.slice(-n).join(' ')}</span></>; })()}</div>
                   <div style={{ width: '100%' }}>
                     {STAT_LABELS.map(([key, label]) => (
