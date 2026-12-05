@@ -322,6 +322,8 @@ function cxSprite(id: string): HTMLImageElement | null {
 }
 const CX_ALL = () => CX_CHIPS.flatMap(c => CX_CORES().flatMap(m => CX_ASSISTS.map(a => cxBlade(cxId(c.id, m, a.id)))));
 const bladeById = (id: string) => (isCx(id) ? cxBlade(id) : pick(BLADES, id));
+// ラチェット一体型のブレードには、Opビットは付けられない：付いていたら、ほかのビットに替える（used：ほかのベイで使っているビット）
+const fixOp = (c: Custom, used: string[] = []): Custom => (isInt(c) && pick(BITS, c.bit).op ? { ...c, bit: (BITS.find(b => !b.op && !used.includes(b.id)) ?? BITS[0]).id, opAtk: undefined } : c);
 // ビット：モードを切り替えられるビット（Op）は、モードの性能・動きにする
 const bitOf = (c: Custom): PartDef => { const b = pick(BITS, c.bit); return b.op ? (c.opAtk ? { ...b, s: b.op.atk, mv: 'I', mobility: 1.9, type: 'atk' } : { ...b, s: b.op.def, mv: 'B', type: 'def' }) : b; };
 const bitName = (c: Custom) => { const b = pick(BITS, c.bit); return b.op ? `${b.name}（${c.opAtk ? '攻撃' : '防御'}）` : b.name; };
@@ -451,6 +453,7 @@ function randomDeck(sels: Custom[]): Custom[] {
     for (const o of out) if (!o[key]) o[key] = pool.pop() ?? LISTS[key][0].id;
   }
   for (const o of out) if (bladeById(o.blade).low && o.low === undefined) o.low = Math.random() < 0.5; // 高さを切り替えられるブレードは、ノーマルかローをランダムに
+  out.forEach((o, i) => { const f = fixOp(o, out.filter((_, q) => q !== i).map(x => x.bit)); o.bit = f.bit; o.opAtk = f.opAtk; }); // ラチェット一体型のブレードには、Opビットを付けない
   for (const o of out) if (pick(BITS, o.bit).op && o.opAtk === undefined) o.opAtk = Math.random() < 0.5; // Opビットは、攻撃か防御をランダムに
   return cxFixDeck(out);
 }
@@ -1157,7 +1160,7 @@ export function Beyblade() {
   const [slot, setSlot] = useState(0); // カスタマイズ中のベイ（3on3は 0〜2）
   const curDeck = decks[who];
   const custom = curDeck[slot];
-  const setCustom = (f: (c: Custom) => Custom) => setDecks(ds => ds.map((d, i) => (i === who ? d.map((c, j) => (j === slot ? f(c) : c)) : d)));
+  const setCustom = (f: (c: Custom) => Custom) => setDecks(ds => ds.map((d, i) => (i === who ? d.map((c, j) => (j === slot ? fixOp(f(c), d.filter((_, q) => q !== slot).map(o => o.bit)) : c)) : d)));
   const [names, setNames] = useState<{ me: string; cpu: string } | null>(null); // トーナメントの試合中の名前
   const [online, setOnline] = useState<'host' | 'guest' | null>(null);
   const onlineRef = useRef<'host' | 'guest' | null>(null);
@@ -2871,7 +2874,7 @@ export function Beyblade() {
   const slots: SlotDef[] = (() => {
     const tail: SlotDef[] = [
       { k: 'ratchet', kind: 'ratchet', label: 'ラチェット', list: RATCHETS, cur: custom.ratchet, set: id => setCustom(c => ({ ...c, ratchet: id })), blocked: usedByOthers('ratchet'), none: isInt(custom) ? '一体型' : undefined },
-      { k: 'bit', kind: 'bit', label: 'ビット', list: BITS, cur: custom.bit, set: id => setCustom(c => ({ ...c, bit: id })), blocked: usedByOthers('bit') },
+      { k: 'bit', kind: 'bit', label: 'ビット', list: BITS, cur: custom.bit, set: id => setCustom(c => ({ ...c, bit: id })), blocked: [...usedByOthers('bit'), ...(isInt(custom) ? BITS.filter(b => b.op).map(b => b.id) : [])] },
     ];
     if (!isCx(custom.blade)) return [{ k: 'blade', kind: 'blade', label: 'ブレード', list: BLADES.filter(b => (b.line ?? 'BX') === curLine), cur: custom.blade, set: setBlade, blocked: usedByOthers('blade') }, ...tail];
     const { chip, main, over, metal, assist, core } = cxParts(custom.blade);
@@ -2970,7 +2973,7 @@ export function Beyblade() {
                   border: `2px solid ${on ? '#ffd740' : '#2a3566'}`, background: on ? '#1a2660' : '#0a1030',
                 }}>
                   <span style={{ fontSize: pt.name.length > 8 ? 10.5 : 12, lineHeight: 1.15, fontWeight: 800, color: pt.color ?? '#fff', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-all' }}>{pt.name}</span>
-                  {bl && <span style={{ position: 'absolute', right: 4, top: 2, fontSize: 9, opacity: 0.9 }}>使用中</span>}
+                  {bl && <span style={{ position: 'absolute', right: 4, top: 2, fontSize: 9, opacity: 0.9 }}>{pt.op && isInt(custom) ? '一体型不可' : '使用中'}</span>}
                 </button>
               );
             })}
@@ -3305,7 +3308,7 @@ export function Beyblade() {
                           }))}
                           style={{ padding: '2px 4px', borderRadius: 5, background: '#14204f', color: '#fff', border: '1px solid #2a3566', fontSize: 12.5, opacity: key === 'ratchet' && cpuInt ? 0.5 : 1 }}>
                           <option value="">{key === 'ratchet' && cpuInt ? 'なし（一体型）' : 'ランダム'}</option>
-                          {(() => { const opt = (pt: PartDef) => <option key={pt.id} value={pt.id} disabled={mode === '3v3' && cpuSels.some((c, i) => i !== n && c[key] === pt.id)}>{pt.name}</option>;
+                          {(() => { const opt = (pt: PartDef) => <option key={pt.id} value={pt.id} disabled={(mode === '3v3' && cpuSels.some((c, i) => i !== n && c[key] === pt.id)) || (key === 'bit' && !!pt.op && cpuInt)}>{pt.name}</option>;
                             return key === 'blade' ? (['BX', 'UX', 'CX'] as const).map(L => <optgroup key={L} label={L}>{list.filter(pt => lineOf(pt.id) === L).map(opt)}</optgroup>) : list.map(opt); })()}
                         </select>
                       </label>
