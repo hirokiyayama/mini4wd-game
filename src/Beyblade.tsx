@@ -821,7 +821,7 @@ interface Bey {
   ph0: number; // 進路のゆれの位相
   dAt: number; // （未使用）
   calmT: number; // 凹みから戻ったあと、しばらくは、勢いをつけない時間
-  rev?: number; revT?: number; // 逆走：0=なし 1=リングへ向かう 2=リングを逆向きに登る 3=左上でとどまる
+  rev?: number; revT?: number; revEnd?: number; // 逆走：0=なし 1=リングへ向かう 2=リングを逆向きに登る 3=左上でとどまる
   softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; prevRg?: number; prevX?: number; prevY?: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
   outAng: number; prevTh: number; // リングの外側を回った角度（1周回ったら、次の動きに移る）
   postT: number; // ぶつかってからの、惰性で動く時間（この間は、ビットごとの円・楕円の動きを切る）
@@ -900,7 +900,7 @@ function makeBey(type: BeyType, x: number, y: number, diag: boolean, aim: { x: n
     orbUntil: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 1.4 + Math.random() * 1.4 : Infinity, orbSp: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 0.55 : 0.95, softDone: false, spiralT: 0, notched: false, prevD: 0, outAng: 0, prevTh: 0, postT: 0, eAng: Math.random() * Math.PI, er: 0.35 + Math.random() * 0.25, mode: 0, r0: 140, osgn: 1, outT: 0, outKind: 'extreme', outPhi: 0, retPlan: false, retCount: 0, grace: 0, vAng: Math.random() * Math.PI * 2, hPh: 3, hT: 0, wild: Math.max(0, (power - 0.5) / 0.5), calm: Math.max(0, (0.5 - power) / 0.5),
     isBody: false, blt: null,
     // 逆走：右回転のベイを、右側のプレイヤーが下のほうから左（リングの回る向きと逆）へ斜めシュートすると、左側のエクストリームラインをギアがかまないまま登っていき、上の凹みまで行ったら、そのまま降りてくる（左回転はしない）
-    rev: diag && TYPES[type].spinDir === 1 && x > 0 && x < 95 && y > RING_R * 0.36 && !!aim && (aim.x * -y + aim.y * x) / (Math.hypot(x, y) || 1) > Math.cos(Math.PI / 4) ? 1 : 0, revT: 0, // 向きが、ラインをたどる向き（逆向き）から45度以内＝ラインに浅い角度で入るときだけ
+    rev: diag && TYPES[type].spinDir === 1 && x > 0 && x < 95 && y > RING_R * 0.36 && !!aim && (aim.x * -y + aim.y * x) / (Math.hypot(x, y) || 1) > Math.cos((40 * Math.PI) / 180) ? 1 : 0, revT: 0, // 向きが、ラインをたどる向き（逆向き）から40度以内＝ラインに浅い角度で入るときだけ
     dashesLeft: TYPES[type].dashLimit ? TYPES[type].dashLimit![0] + Math.floor(Math.random() * (TYPES[type].dashLimit![1] - TYPES[type].dashLimit![0] + 1)) : Infinity,
   };
 }
@@ -2043,13 +2043,13 @@ export function Beyblade() {
               // 斜面をふくらみながら、ラインに浅い角度で近づいていく
               const sp = Math.max(170, b.push * 0.9), gx = -b.y / d + 0.5 * b.x / d, gy = b.x / d + 0.5 * b.y / d, gl = Math.hypot(gx, gy) || 1;
               b.vx += ((gx / gl) * sp - b.vx) * 2.5 * DT; b.vy += ((gy / gl) * sp - b.vy) * 2.5 * DT;
-              if (d >= rg - 6) { b.rev = 2; b.revT = 0; }
+              if (d >= rg - 6) { b.rev = 2; b.revT = 0; b.revEnd = 0.7 + Math.random() * 2.3; } // 降りてくるタイミングはランダム（途中で降りることも、凹みまで登りきることもある）
             } else if (b.rev === 2) { // ラインに沿って、ギアがかまないまま、ゆっくり登る
               b.revT = (b.revT ?? 0) + DT;
-              const left = Math.max(0, TARGET - th), sp = 95 + 190 * Math.min(1, left / 2.2);
+              const left = Math.max(0, TARGET - th), sp = (85 + 140 * Math.min(1, left / 2.2)) * (0.65 + 0.35 * Math.min(1, (b.revT ?? 0) / 0.4)); // ラインに当たった直後は少し失速する
               const tx = -b.y / d, ty = b.x / d, fix = (rg - d) * 6;
               b.vx = tx * sp + (b.x / d) * fix; b.vy = ty * sp + (b.y / d) * fix;
-              if (th >= TARGET || th < Math.PI * 0.3 || b.revT > 5) { b.rev = 3; b.revT = 0; }
+              if (th >= TARGET || th < Math.PI * 0.3 || (b.revT ?? 0) > (b.revEnd ?? 5)) { b.rev = 3; b.revT = 0; }
             } else { // 凹みに着いた：とどまらず、そのまま降りてくる
               b.revT = (b.revT ?? 0) - DT;
               const fix = (rg - d) * 6;
