@@ -821,6 +821,7 @@ interface Bey {
   ph0: number; // 進路のゆれの位相
   dAt: number; // （未使用）
   calmT: number; // 凹みから戻ったあと、しばらくは、勢いをつけない時間
+  rev?: number; revT?: number; // 逆走：0=なし 1=リングへ向かう 2=リングを逆向きに登る 3=左上でとどまる
   softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; prevRg?: number; prevX?: number; prevY?: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
   outAng: number; prevTh: number; // リングの外側を回った角度（1周回ったら、次の動きに移る）
   postT: number; // ぶつかってからの、惰性で動く時間（この間は、ビットごとの円・楕円の動きを切る）
@@ -898,6 +899,8 @@ function makeBey(type: BeyType, x: number, y: number, diag: boolean, aim: { x: n
     // 水平シュートで真ん中の円の外に落としたとき：すぐにはリングへ行かず、しばらく落とした所の近くを斜面に沿ってゆっくり回り、少しずつふくらんでからリングにかかる
     orbUntil: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 1.4 + Math.random() * 1.4 : Infinity, orbSp: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 0.55 : 0.95, softDone: false, spiralT: 0, notched: false, prevD: 0, outAng: 0, prevTh: 0, postT: 0, eAng: Math.random() * Math.PI, er: 0.35 + Math.random() * 0.25, mode: 0, r0: 140, osgn: 1, outT: 0, outKind: 'extreme', outPhi: 0, retPlan: false, retCount: 0, grace: 0, vAng: Math.random() * Math.PI * 2, hPh: 3, hT: 0, wild: Math.max(0, (power - 0.5) / 0.5), calm: Math.max(0, (0.5 - power) / 0.5),
     isBody: false, blt: null,
+    // 逆走：右回転のベイを、下のほうから、リングの回る向きと逆（右回転なら左）へ斜めシュートすると、左側のエクストリームラインをギアがかまないまま登っていき、左上で少しとどまる（左回転・H・UNはしない）
+    rev: diag && TYPES[type].spinDir === 1 && !TYPES[type].tip && y > RING_R * 0.22 && (() => { const ad = Math.hypot(x, y) || 1, aa = aim ?? defaultAim(x, y, 1); return (aa.x * (y / ad) + aa.y * (-x / ad)) < -0.35 && aa.x < -0.3; })() ? 1 : 0, revT: 0,
     dashesLeft: TYPES[type].dashLimit ? TYPES[type].dashLimit![0] + Math.floor(Math.random() * (TYPES[type].dashLimit![1] - TYPES[type].dashLimit![0] + 1)) : Infinity,
   };
 }
@@ -2029,6 +2032,38 @@ export function Beyblade() {
           continue;
         }
 
+        // 逆走：リングに当たったら、回る向きと逆に（右回転なら時計回りに）ラインに沿って登り、左上で少しとどまってから降りてくる。相手に飛ばされたらやめる
+        if ((b.rev ?? 0) > 0) {
+          if (b.knockT > 0 || b.dashT > 0 || b.spin <= 0) b.rev = 0;
+          else {
+            const d = Math.hypot(b.x, b.y) || 1, rg = ringRadiusAt(b.x, b.y) - BEY_R * 0.55;
+            const TARGET = Math.PI * 1.5 - 0.72; // 左上（凹みの少し左）
+            const th = ((Math.atan2(b.y, b.x) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+            if (b.rev === 1) { // リングへ向かう（狙った向きに転がっていく）
+              const sp = Math.max(170, b.push * 0.9);
+              b.vx += (b.ax * sp - b.vx) * 4 * DT; b.vy += (b.ay * sp - b.vy) * 4 * DT;
+              if (d >= rg - 6) { b.rev = 2; b.revT = 0; }
+            } else if (b.rev === 2) { // ラインに沿って、ギアがかまないまま、ゆっくり登る
+              b.revT = (b.revT ?? 0) + DT;
+              const left = Math.max(0, TARGET - th), sp = 95 + 190 * Math.min(1, left / 2.2);
+              const tx = -b.y / d, ty = b.x / d, fix = (rg - d) * 6;
+              b.vx = tx * sp + (b.x / d) * fix; b.vy = ty * sp + (b.y / d) * fix;
+              if (th >= TARGET || th < Math.PI * 0.3 || b.revT > 4) { b.rev = 3; b.revT = 0.8 + Math.random() * 0.9; }
+            } else { // 左上でとどまる（少しだけ揺れる）
+              b.revT = (b.revT ?? 0) - DT;
+              const fix = (rg - d) * 6;
+              b.vx = (b.x / d) * fix + (Math.random() - 0.5) * 30; b.vy = (b.y / d) * fix + (Math.random() - 0.5) * 30;
+              if ((b.revT ?? 0) <= 0) { // 降りてくる：すり鉢の斜面に沿って、ゆっくり真ん中へ
+                b.rev = 0; b.vx = -(b.x / d) * 130; b.vy = -(b.y / d) * 130; b.calmT = Math.max(b.calmT, 2); b.postT = 1; b.dashCd = Math.max(b.dashCd, 1.5); b.rideChance = 1;
+              }
+            }
+            b.x += b.vx * DT; b.y += b.vy * DT;
+            b.trail.push({ x: b.x, y: b.y });
+            if (b.trail.length > 14) b.trail.shift();
+            b.spin = Math.max(0, b.spin - 6 * t.decay * DT * 6); // ギアがかまずにこすれるぶん、少し多めに減る
+            if (b.rev) continue;
+          }
+        }
         // Hビット：先がとがっていて床をほとんどつかまないので、自分からは動き回らず、すり鉢の真ん中にとどまる（動きは下でまとめて決める）
         const hCtl = t.tip && b.dashT <= 0 && !b.riding;
         // すり鉢の傾斜（中央へ引く）
