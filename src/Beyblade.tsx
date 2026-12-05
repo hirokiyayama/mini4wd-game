@@ -80,6 +80,8 @@ interface PartDef {
   burstFloor?: number; // ラチェット/ブレードがビットのバースト耐性を一定以上にそろえる（バトルの計算だけ）
   comeback?: number; // 場外ポケットに入りかけても、回転が強いとスタジアムに戻ってきやすい倍率
   dashLimit?: [number, number]; // 1ラウンドでXダッシュできる回数の上限（最小〜最大からランダム）。Eビットは2〜3回
+  mv?: string; // ビットの動き：どのビットと同じ動きをするか（T・MT・JはK、LPはP、Opはモードで I／B）
+  op?: { atk: Partial<Stats>; def: Partial<Stats> }; // モードを切り替えられるビット（Op）：攻撃モード・防御モードの性能
 }
 const BLADES: PartDef[] = [
   { id: 'meteor', line: 'UX', bal: 1.2, tier: 2, name: 'メテオドラグーン', desc: '大型ラバー軸が搭載された3枚刃で、強烈な一撃を繰り出す。メタルが塗装され性能がアップしている。', s: { atk: 75, def: 15, sta: 35 }, weight: 39.0, color: '#c4b5fd', blades: 3, spinDir: -1, absorb: 0.45, burstMod: 1.5 },
@@ -124,6 +126,12 @@ const BITS: PartDef[] = [
   { id: 'UN', bal: 0.89, tier: 3, name: 'UN', desc: 'Nビットより2mm低い設計で、ベイの重心を下げ、低位置からのカウンターをサポートする。', s: { atk: 10, def: 60, sta: 20, dash: 10, burst: 30 }, type: 'def', weight: 1.9, mobility: 0.45, steady: 0.92, exitResist: 1.1 },
   { id: 'I', bal: 0.9, tier: 4, name: 'I', desc: '複数の突起を設けた大型円筒形の軸先がスタジアムに強くグリップし、高速機動の攻撃を実現。', s: { atk: 50, def: 15, sta: 5, dash: 30, burst: 80 }, type: 'atk', weight: 2.4, mobility: 1.9 },
   { id: 'K', bal: 1.05, tier: 2, name: 'K', desc: '角ばった軸先側面でスタジアム内を蹴り、連続攻撃やカウンター防御に繋がる動きを実現。', s: { atk: 35, def: 25, sta: 15, dash: 25, burst: 80 }, type: 'bal', weight: 2.1 },
+  { id: 'T', bal: 0.95, tier: 4, name: 'T', desc: 'すぼまった軸先で序盤の攻撃力と終盤の持久力の両立を実現。', s: { atk: 35, def: 20, sta: 20, dash: 25, burst: 80 }, type: 'bal', weight: 2.3, mv: 'K' },
+  { id: 'P', bal: 0.95, tier: 4, name: 'P', desc: '中心に突起を設けた平らな軸先で、動的な機動から静的な機動に動きが変化。', s: { atk: 25, def: 25, sta: 25, dash: 25, burst: 80 }, type: 'bal', weight: 2.2, mv: 'P' }, // 斜めシュートはKのような動き、水平シュートはBのような動き
+  { id: 'Op', bal: 0.85, tier: 3, name: 'Op', desc: 'いなし4枚刃と細い軸先で攻撃を耐える防御モードと、空力構造の2枚刃を持ち太い軸先で動き回る攻撃モードを選んでセットできる構造。', s: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, type: 'bal', weight: 14.0, op: { def: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, atk: { atk: 50, def: 35, sta: 10, dash: 35, burst: 30 } } }, // 攻撃モードはIのような動き、防御モードはBのような動き
+  { id: 'J', bal: 1.08, tier: 2, name: 'J', desc: '細めの平らな軸先によるスタミナロスを抑えた攻撃と、大型ギヤによる高速Xダッシュを併せ持つ。', s: { atk: 35, def: 10, sta: 15, dash: 40, burst: 80 }, type: 'atk', weight: 2.6, mv: 'K' },
+  { id: 'LP', bal: 1, tier: 3, name: 'LP', desc: 'Pビットより1mm低く設計され、Xダッシュ性能と防御性能を高めた。', s: { atk: 30, def: 15, sta: 30, dash: 25, burst: 80 }, type: 'bal', weight: 2.1, mv: 'P' },
+  { id: 'MT', bal: 1.02, tier: 2, name: 'MT', desc: 'Tビットの軸先がメタル素材になり、重みのある攻撃と粘りのある持久力を両立。', s: { atk: 40, def: 22, sta: 18, dash: 20, burst: 80 }, type: 'bal', weight: 3.4, mv: 'K' },
 ];
 
 // ブレードの写真（背景を抜いた画像）。戦闘中・プレビューでこの画像を回して描く
@@ -211,7 +219,7 @@ function polyContact(ida: string, xa: number, ya: number, aa: number, idb: strin
   test(idb, xb, yb, ab, ida, xa, ya, aa, 1);  // bの点がaの中へ：aの外向き法線（a→b向き）
   return pen > 0 ? { nx, ny, pen, cx: qx, cy: qy } : null;
 }
-interface Custom { blade: string; ratchet: string; bit: string; low?: boolean } // low：高さを切り替えられるブレードのローモード
+interface Custom { blade: string; ratchet: string; bit: string; low?: boolean; opAtk?: boolean } // opAtk：Opビットの攻撃モード // low：高さを切り替えられるブレードのローモード
 // バランス確認用：?me=blade,ratchet,bit &cpu=blade,ratchet,bit &speed=倍速（通常は使わない）
 const urlParams = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
 const urlCustom = (key: string): Custom | null => {
@@ -314,6 +322,9 @@ function cxSprite(id: string): HTMLImageElement | null {
 }
 const CX_ALL = () => CX_CHIPS.flatMap(c => CX_CORES().flatMap(m => CX_ASSISTS.map(a => cxBlade(cxId(c.id, m, a.id)))));
 const bladeById = (id: string) => (isCx(id) ? cxBlade(id) : pick(BLADES, id));
+// ビット：モードを切り替えられるビット（Op）は、モードの性能・動きにする
+const bitOf = (c: Custom): PartDef => { const b = pick(BITS, c.bit); return b.op ? (c.opAtk ? { ...b, s: b.op.atk, mv: 'I', mobility: 1.9, type: 'atk' } : { ...b, s: b.op.def, mv: 'B', type: 'def' }) : b; };
+const bitName = (c: Custom) => { const b = pick(BITS, c.bit); return b.op ? `${b.name}（${c.opAtk ? '攻撃' : '防御'}）` : b.name; };
 const bladeOf = (c: Custom): PartDef => { const b = bladeById(c.blade); return b.low && c.low ? { ...b, s: b.low.s, hid: b.low.hid, height: b.low.height } : b; };
 const isInt = (c: Custom) => !!bladeById(c.blade).integrated; // ラチェット一体型のブレードか
 
@@ -440,6 +451,7 @@ function randomDeck(sels: Custom[]): Custom[] {
     for (const o of out) if (!o[key]) o[key] = pool.pop() ?? LISTS[key][0].id;
   }
   for (const o of out) if (bladeById(o.blade).low && o.low === undefined) o.low = Math.random() < 0.5; // 高さを切り替えられるブレードは、ノーマルかローをランダムに
+  for (const o of out) if (pick(BITS, o.bit).op && o.opAtk === undefined) o.opAtk = Math.random() < 0.5; // Opビットは、攻撃か防御をランダムに
   return cxFixDeck(out);
 }
 
@@ -448,7 +460,7 @@ const makeDefaultDeck = (): Custom[] => randomDeck([0, 1, 2].map(() => ({ blade:
 // パーツの数値を合計する（重量・高さも）
 function calcStats(c: Custom, hidden = false) {
   const st: Stats = { atk: 0, def: 0, sta: 0, dash: 0, burst: 0 };
-  const bl = bladeOf(c), ra = pick(RATCHETS, c.ratchet), bit = pick(BITS, c.bit);
+  const bl = bladeOf(c), ra = pick(RATCHETS, c.ratchet), bit = bitOf(c);
   const parts = bl.integrated ? [bl, bit] : [bl, ra, bit]; // ラチェット一体型のブレードは、ラチェットを使わない
   let weight = 0;
   for (const part of parts) {
@@ -477,7 +489,7 @@ function track(name: string, params: Record<string, string> = {}) {
 
 // 結果をXでシェアする（投稿画面を開くだけ。投稿するかは本人が決める）
 const SHARE_URL = 'https://beylog.com/simulator/';
-const customText = (c: Custom) => [bladeById(c.blade).name + (c.low ? '（ロー）' : ''), isInt(c) ? '' : pick(RATCHETS, c.ratchet).name, pick(BITS, c.bit).name].filter(Boolean).join(' ');
+const customText = (c: Custom) => [bladeById(c.blade).name + (c.low ? '（ロー）' : ''), isInt(c) ? '' : pick(RATCHETS, c.ratchet).name, bitName(c)].filter(Boolean).join(' ');
 function shareX(text: string, where: string) {
   track('share_x', { where });
   const u = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SHARE_URL)}&hashtags=${encodeURIComponent('ベイブレードX,ベイろぐ')}`;
@@ -495,7 +507,7 @@ function playerId(): string { // ブラウザごとの匿名ID（ログインの
 const SESSION_ID = Math.random().toString(36).slice(2, 10);
 const BUILD = (window as unknown as { __BEY_IMGS?: unknown }).__BEY_IMGS ? 'personal' : 'beylog'; // どちらの版で遊んだか
 const ANALYSIS_HTML = (window as unknown as { __BEY_ANALYSIS?: string }).__BEY_ANALYSIS; // 個人用の版だけ：対戦分析の画面
-const customKey = (c: Custom) => [c.blade, isInt(c) ? '' : c.ratchet, c.bit].join('|') + (c.low ? '|low' : ''); // ラチェット一体型はラチェットなし
+const customKey = (c: Custom) => [c.blade, isInt(c) ? '' : c.ratchet, c.bit].join('|') + (c.low ? '|low' : '') + (c.opAtk && pick(BITS, c.bit).op ? '|opA' : ''); // ラチェット一体型はラチェットなし
 // 個人用の版の対戦分析：カスタマイズ画面と同じパーツの一覧を渡す（カスタム比較で使う）
 if (ANALYSIS_HTML) playerId(); // 対戦分析の「自分」が分かるように、この端末のIDを先に作っておく
 if (ANALYSIS_HTML) (window as unknown as { __BEY_PARTS?: unknown }).__BEY_PARTS = {
@@ -529,7 +541,7 @@ function buildBey(c: Custom) {
   const tp = tierPow(bl) * (bl.integrated ? 1 : tierPow(pick(RATCHETS, c.ratchet))) * tierPow(bit); // ティア表に合わせた強さ
   const hBurst = Math.pow(60 / height, 0.8), hSta = Math.pow(height / 60, 0.6); // ラチェットが高いほどバーストされやすく、低いほど持久が上がる（ティア表の注意書き）
   return {
-    name: bl.integrated ? `${bl.name} ${c.bit}` : `${bl.name} ${pick(RATCHETS, c.ratchet).name} ${c.bit}`,
+    name: bl.integrated ? `${bl.name} ${bitName(c)}` : `${bl.name} ${pick(RATCHETS, c.ratchet).name} ${bitName(c)}`,
     color: bl.color ?? '#f59e0b', blades: bl.blades ?? 3, sprite: (isCx(bl.id) ? cxSprite(bl.id) : bl.id in SPRITES ? SPRITES[bl.id] : (SPRITES[bl.id] = loadImg(bl.id))) ?? paintedSprite(bl.id, bl.color ?? '#f59e0b'), // 画像（個人用の版だけ。ブレードのidと同じ名前の画像）
     stats: st, weight, height,
     atk: norm(ef.atk, 90, 1.0) * tp, // 与ダメージ・弾き飛ばす力
@@ -547,9 +559,10 @@ function buildBey(c: Custom) {
     mobility: bit.mobility ?? 1,
     bid: bl.id, // ブレードの種類（形の計算に使う）
     splitLoss: ['atk', 'bal'].includes(partTypeOf(bit)) ? 0.2 : 0, // バレットグリフォンが分かれるときに失う回転：アタック・バランス系のビットは2割、スタミナ・ディフェンス系は失わない
-    flat: ['K', 'L', 'R', 'LR', 'I'].includes(bit.id), // 底が平ら：きれいな円を描かず、楕円で回り、そのうちリングや壁に当たって軌道が変わる
-    noRideInner: ['E', 'B', 'FB', 'H', 'UN', 'Nr'].includes(bit.id),
-    orbitR: bit.id === 'E' ? 153 : ['H', 'UN'].includes(bit.id) ? 80 : ['B', 'FB', 'Nr'].includes(bit.id) ? 92 : 0, // 小さな円の半径（実際に描く円は、これより少し大きくなる）：B・FB・Nrは中心の円の段のあたり、Eはもっと外側、Hはもっと内側, // 水平シュートで真ん中の円の中に落とすと、その円より少し大きいくらいの小さな円を描いて回る（ぶつかるまで）
+    flat: ['K', 'L', 'R', 'LR', 'I', 'P'].includes(bit.mv ?? bit.id), // 底が平ら：きれいな円を描かず、楕円で回り、そのうちリングや壁に当たって軌道が変わる（P・LPは斜めシュートのときだけ）
+    pBit: (bit.mv ?? bit.id) === 'P', // P・LP：斜めシュートはKのような動き、水平シュートはBのような動き
+    noRideInner: ['E', 'B', 'FB', 'H', 'UN', 'Nr', 'P'].includes(bit.mv ?? bit.id),
+    orbitR: bit.id === 'E' ? 153 : ['H', 'UN'].includes(bit.id) ? 80 : ['B', 'FB', 'Nr', 'P'].includes(bit.mv ?? bit.id) ? 92 : 0, // 小さな円の半径（実際に描く円は、これより少し大きくなる）：B・FB・Nrは中心の円の段のあたり、Eはもっと外側、Hはもっと内側, // 水平シュートで真ん中の円の中に落とすと、その円より少し大きいくらいの小さな円を描いて回る（ぶつかるまで）
     tip: ['H', 'UN'].includes(bit.id), // 底がとがっている：真ん中にとどまり、ほんの少しだけ小さな円を描いて動く
     cruise: 360 * Math.sqrt(bit.mobility ?? 1), // 実際の動画：ベイは中央に落ち着いても止まらず、一定の速さで動き回り続ける（Rなど動き回るビットは速く、Hは遅い）
     steady: bit.steady ?? 1,
@@ -821,7 +834,7 @@ interface Bey {
   ph0: number; // 進路のゆれの位相
   dAt: number; // （未使用）
   calmT: number; // 凹みから戻ったあと、しばらくは、勢いをつけない時間
-  rev?: number; revT?: number; // 逆走：0=なし 1=リングへ向かう 2=リングを逆向きに登る 3=左上でとどまる
+  rev?: number; revT?: number; noFlat?: boolean; pTip?: boolean; pOn?: boolean; pPhi?: number; pC?: number; pPause?: number; // P・LP：真ん中の近くに水平シュートするとHのように真ん中にとどまる／回転が落ちると、外に来たところで少しとどまる円を描き、だんだん真ん中へ寄る // P・LPを水平シュートしたとき：楕円で回らない（Bのような動き） // 逆走：0=なし 1=リングへ向かう 2=リングを逆向きに登る 3=左上でとどまる
   softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; prevRg?: number; prevX?: number; prevY?: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
   outAng: number; prevTh: number; // リングの外側を回った角度（1周回ったら、次の動きに移る）
   postT: number; // ぶつかってからの、惰性で動く時間（この間は、ビットごとの円・楕円の動きを切る）
@@ -883,10 +896,11 @@ const rpmToPower = (rpm: number) => Math.max(0, Math.min(1, (rpm - POW_MIN) / (P
 // power(0〜1)：シュートパワーで決まる。回転数と飛び出しの勢いに効く
 function makeBey(type: BeyType, x: number, y: number, diag: boolean, aim: { x: number; y: number } | null, power: number): Bey {
   const spinMax = 3350 * (0.6 + 0.4 * power);
-  const smallCircle = !diag && TYPES[type].noRideInner && Math.hypot(x, y) < RING_R * 0.5; // 小さな円で回るビットは、最初から円に沿う向きで動き出す
-  const tdn = Math.hypot(x, y) || 1, a = diag ? (aim ?? defaultAim(x, y, TYPES[type].spinDir)) : TYPES[type].tip ? { x: -x / tdn, y: -y / tdn } : smallCircle ? { x: (y / tdn) * TYPES[type].spinDir, y: (-x / tdn) * TYPES[type].spinDir } : flatAim(x, y, TYPES[type].spinDir); // 水平シュートは矢印なし：決めた向きには飛ばさず、そのまま回り始める（斜めだけ向きを決められる）。Hビットは、どこから水平シュートしても真ん中へ向かう
+  const pTipShot = !diag && !!TYPES[type].pBit && Math.hypot(x, y) < RING_R * 0.25; // P・LP：真ん中の円より、さらに中心に近い所に水平シュートすると、Hのように真ん中にとどまる
+  const smallCircle = !pTipShot && !diag && TYPES[type].noRideInner && Math.hypot(x, y) < RING_R * 0.5; // 小さな円で回るビットは、最初から円に沿う向きで動き出す
+  const tdn = Math.hypot(x, y) || 1, a = diag ? (aim ?? defaultAim(x, y, TYPES[type].spinDir)) : TYPES[type].tip || pTipShot ? { x: -x / tdn, y: -y / tdn } : smallCircle ? { x: (y / tdn) * TYPES[type].spinDir, y: (-x / tdn) * TYPES[type].spinDir } : flatAim(x, y, TYPES[type].spinDir); // 水平シュートは矢印なし：決めた向きには飛ばさず、そのまま回り始める（斜めだけ向きを決められる）。Hビットは、どこから水平シュートしても真ん中へ向かう
   const mob = TYPES[type].mobility;
-  const sp = (smallCircle || TYPES[type].tip ? 260 + 140 * power : 150 + 90 * power) * Math.min(1, mob); // Hは水平に打ってもあまり飛び出さない。円の外に水平で落とすと、すり鉢の斜面に沿ってゆっくり回り出す（いきなりリングへは向かわない）
+  const sp = (smallCircle || TYPES[type].tip || pTipShot ? 260 + 140 * power : 150 + 90 * power) * Math.min(1, mob) * (pTipShot ? 0.45 : 1); // Hは水平に打ってもあまり飛び出さない。円の外に水平で落とすと、すり鉢の斜面に沿ってゆっくり回り出す（いきなりリングへは向かわない）
   return {
     type, x, y, vx: diag ? a.x * (75 + 0.16 * (130 + 140 * power) * (mob > 1 ? 1.3 : 1)) * (mob > 1 ? mob * mob : 1) : a.x * sp, vy: diag ? a.y * (75 + 0.16 * (130 + 140 * power) * (mob > 1 ? 1.3 : 1)) * (mob > 1 ? mob * mob : 1) : a.y * sp,
     spin: spinMax, spinMax, burst: 0, angle: 0,
@@ -895,10 +909,11 @@ function makeBey(type: BeyType, x: number, y: number, diag: boolean, aim: { x: n
     holdT: (diag ? (mob > 1 ? 0.6 : 1.05) : mob < 1 ? 0.5 * (1 - mob) : 0) * (1 + 0.8 * Math.max(0, (0.5 - power) / 0.5)), riding: false, rideT: 0, // パワーが低いほど、斜めシュートでとどまる時間が長い
     ax: a.x, ay: a.y, push: (130 + 140 * power) * (mob > 1 ? 1.3 : 1),
     knockT: 0, hit: false, rideChance: diag ? 0.4 : 1, onRing: false,
-    age: 0, coast: 0, ph0: Math.random() * 6.28, dAt: 0, calmT: 0, diagShot: diag, orbR: !diag && !TYPES[type].tip && TYPES[type].noRideInner && Math.hypot(x, y) < RING_R * 0.5 ? TYPES[type].orbitR : !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? Math.hypot(x, y) : 0,
+    age: 0, coast: 0, ph0: Math.random() * 6.28, dAt: 0, calmT: 0, diagShot: diag, orbR: !diag && !TYPES[type].tip && !pTipShot && TYPES[type].noRideInner && Math.hypot(x, y) < RING_R * 0.5 ? TYPES[type].orbitR : !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? Math.hypot(x, y) : 0,
     // 水平シュートで真ん中の円の外に落としたとき：すぐにはリングへ行かず、しばらく落とした所の近くを斜面に沿ってゆっくり回り、少しずつふくらんでからリングにかかる
     orbUntil: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 1.4 + Math.random() * 1.4 : Infinity, orbSp: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 0.55 : 0.95, softDone: false, spiralT: 0, notched: false, prevD: 0, outAng: 0, prevTh: 0, postT: 0, eAng: Math.random() * Math.PI, er: 0.35 + Math.random() * 0.25, mode: 0, r0: 140, osgn: 1, outT: 0, outKind: 'extreme', outPhi: 0, retPlan: false, retCount: 0, grace: 0, vAng: Math.random() * Math.PI * 2, hPh: 3, hT: 0, wild: Math.max(0, (power - 0.5) / 0.5), calm: Math.max(0, (0.5 - power) / 0.5),
     isBody: false, blt: null,
+    noFlat: !diag && !!TYPES[type].pBit, pTip: pTipShot,
     // 逆走：右回転のベイを、右側のプレイヤーが下のほうから左（リングの回る向きと逆）へ斜めシュートすると、左側のエクストリームラインをギアがかまないまま登っていき、上の凹みまで行ったら、そのまま降りてくる（左回転はしない）
     rev: diag && TYPES[type].spinDir === 1 && (130 + 140 * power) * (mob > 1 ? 1.3 * mob * mob : 1) * 0.9 <= 300 /* 勢いが強すぎる（R・LR）と、ラインや壁にぶつかって跳ね返るので逆走しない */ && x > 0 && x < 95 && y > RING_R * 0.36 && Math.hypot(x, y) >= RING_R * 0.5 /* 真ん中の円の外側から */ && !!aim && (aim.x * -y + aim.y * x) / (Math.hypot(x, y) || 1) > Math.cos((20 * Math.PI) / 180) ? 1 : 0, revT: 0, // 向きが、ラインをたどる向き（逆向き）から20度以内＝ラインに浅い角度で入るときだけ
     dashesLeft: TYPES[type].dashLimit ? TYPES[type].dashLimit![0] + Math.floor(Math.random() * (TYPES[type].dashLimit![1] - TYPES[type].dashLimit![0] + 1)) : Infinity,
@@ -2066,7 +2081,8 @@ export function Beyblade() {
           }
         }
         // Hビット：先がとがっていて床をほとんどつかまないので、自分からは動き回らず、すり鉢の真ん中にとどまる（動きは下でまとめて決める）
-        const hCtl = t.tip && b.dashT <= 0 && !b.riding;
+        const tipB = t.tip || !!b.pTip; // Hビット・UN（P・LPを真ん中に水平シュートしたときも）
+        const hCtl = tipB && b.dashT <= 0 && !b.riding;
         // すり鉢の傾斜（中央へ引く）
         const sT0 = Math.max(0, Math.min(1, (0.68 - ratio) / 0.38)), wMode = 1 - sT0 * sT0 * (3 - 2 * sT0); // 回転が強いほど1（ぶつかったあとの別々の動きが、はっきり出る）
         // 実際の動画：最初はリングの近くを動き回り、時間がたつにつれて中央付近に集まる（すり鉢の中心へ引かれる力が、だんだん強くなる）
@@ -2074,16 +2090,16 @@ export function Beyblade() {
         const wildNow = b.wild * Math.max(0, 1 - b.age / 8); // パワーが高いと、最初の8秒ほどは動きが荒い（だんだん落ち着く）
         let kPull = (1.5 + 4.5 * aT * aT * (3 - 2 * aT)) * (1 + 0.9 * b.calm); // パワーが低いほど、早く真ん中に落ち着く
         kPull *= 0.3 + 0.7 * Math.max(0, Math.min(1, 1 - b.postT)); // ぶつかった直後は、真ん中へ引き戻されず、はじけた向きへ惰性で動く
-        if (b.mode === 2 && !t.flat) kPull *= 1 - 0.85 * wMode; // 回る動き：真ん中には引かれず、決まった半径を回る
+        if (b.mode === 2 && !(t.flat && !b.noFlat)) kPull *= 1 - 0.85 * wMode; // 回る動き：真ん中には引かれず、決まった半径を回る
         else if (b.mode === 1) kPull += 7 * wMode; // 真ん中に戻る動き
         const shp = Math.max(0, Math.min(1, 1 - b.postT)); // ぶつかった直後は0（円・楕円の力なし）、時間がたつと1に戻る
-        if (hCtl) { /* Hビットは下でまとめて動かす */ } else if (t.flat) { // 楕円で回る：向きは、ゆっくり変わる
+        if (hCtl) { /* Hビットは下でまとめて動かす */ } else if ((t.flat && !b.noFlat)) { // 楕円で回る：向きは、ゆっくり変わる
           b.eAng += 0.12 * DT;
           const ce = Math.cos(b.eAng), se = Math.sin(b.eAng), px = b.x * ce + b.y * se, py = -b.x * se + b.y * ce;
           const ax = -kPull * px, ay = -kPull * (b.er * shp + (1 - shp)) * py;
           b.vx += (ax * ce - ay * se) * DT; b.vy += (ax * se + ay * ce) * DT;
         } else {
-          const kk = t.tip ? kPull * (1 + 0.9 * shp) : kPull; // Hは、小さな円
+          const kk = tipB ? kPull * (1 + 0.9 * shp) : kPull; // Hは、小さな円
           b.vx += -b.x * kk * DT;
           b.vy += -b.y * kk * DT;
         }
@@ -2094,7 +2110,7 @@ export function Beyblade() {
           const k = Math.min(1, 7 * w * DT);
           b.vx += (tx * tgt + ux * rv - b.vx) * k; b.vy += (ty * tgt + uy * rv - b.vy) * k;
         }
-        if (!hCtl && b.mode === 2 && !t.flat && wMode > 0.02 && b.dashT <= 0) { // 一方のベイは、真ん中の周りを回り続ける
+        if (!hCtl && b.mode === 2 && !(t.flat && !b.noFlat) && wMode > 0.02 && b.dashT <= 0) { // 一方のベイは、真ん中の周りを回り続ける
           const rr = Math.hypot(b.x, b.y) || 1, ux = b.x / rr, uy = b.y / rr, tx = -uy * b.osgn, ty = ux * b.osgn;
           const pull = -(rr - b.r0) * 7 * wMode;
           b.vx += ux * pull * DT; b.vy += uy * pull * DT;
@@ -2129,7 +2145,7 @@ export function Beyblade() {
         const ringTx = (b.dir * b.y) / (dist || 1), ringTy = (-b.dir * b.x) / (dist || 1);
         const alongRing = b.vx * ringTx + b.vy * ringTy; // リングをたどる向きの速さ（負なら逆走）
         const rem = ((((Math.atan2(b.y, b.x) + Math.PI / 2) * b.dir) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); // ラインに乗ってから凹みまでの、走る向きの残りの角度（ぐるっと1周近く走らせない）
-        if (!b.riding && !(t.tip && b.hPh === 2) && b.dashesLeft > 0 && b.dashCd <= 0 && ratio > 0.25 && rem < 3.6 && speed > 120 && dist > R * 0.8 && alongRing > 0.2 * speed) {
+        if (!b.riding && !(tipB && b.hPh === 2) && b.dashesLeft > 0 && b.dashCd <= 0 && ratio > 0.25 && rem < 3.6 && speed > 120 && dist > R * 0.8 && alongRing > 0.2 * speed) {
           if (b.rideChance >= 1) { b.riding = true; b.rideT = 0; b.dAt = Math.max(-1, Math.min(1, (Math.random() + Math.random() - 1) * 1.5)); }
           else if (!b.onRing) {
             // 斜めシュートはリングに乗りにくい（乗れないぶん、自爆しにくい）
@@ -2141,7 +2157,7 @@ export function Beyblade() {
         if (dist < R * 0.7) b.onRing = false;
         if (b.riding) {
           b.rideT += DT;
-          if (t.tip) b.hPh = 3; // Hビット：エクストリームラインにギアがかかったらダッシュする。ダッシュのあとは、ゆっくり真ん中へ戻る
+          if (tipB) b.hPh = 3; // Hビット：エクストリームラインにギアがかかったらダッシュする。ダッシュのあとは、ゆっくり真ん中へ戻る
           const d = Math.hypot(b.x, b.y) || 1;
           // 右回転は反時計回りにリングを走る（右側を駆け上がる）。左回転はその鏡写し（左側を駆け上がる）
           const tx = (b.dir * b.y) / d, ty = (-b.dir * b.x) / d;
@@ -2250,6 +2266,24 @@ export function Beyblade() {
           { const turn = 0.22 * (1 + 1.5 * wildNow) * Math.sqrt(t.mobility) * (0.5 + nrOf(t.bid)) * (Math.sin(b.age * 0.9 + b.ph0) + 0.6 * Math.sin(b.age * 2.1 + b.ph0 * 1.7)) * (0.4 + 0.6 * Math.sqrt(ratio)) * DT;
             const cs2 = Math.cos(turn), sn2 = Math.sin(turn), nvx = b.vx * cs2 - b.vy * sn2, nvy = b.vx * sn2 + b.vy * cs2; b.vx = nvx; b.vy = nvy; }
         }
+        // P・LP（水平シュート）：回転が中くらいまで落ちると、少し中心からずれた円を描いて回り、いちばん外に来たところで少しとどまる。回転が落ちるほど円が小さくなって真ん中へ寄り、最後は真ん中にとどまる
+        if (b.noFlat && !hCtl && b.dashT <= 0 && b.knockT <= 0 && b.postT <= 0.2 && ratio <= 0.7) {
+          const k = Math.max(0, Math.min(1, (ratio - 0.22) / 0.48)), m = Math.max(0, Math.min(1, ratio / 0.22));
+          const rho = (40 + 70 * k) * m, dC = (25 + 55 * k) * m;
+          if (!b.pOn) { b.pOn = true; b.pC = Math.atan2(b.y, b.x); b.pPhi = b.pC - 0.3 * b.dir; b.pPause = 0; }
+          b.pC = (b.pC ?? 0) + 0.4 * DT * b.dir;
+          if ((b.pPause ?? 0) > 0) b.pPause = (b.pPause ?? 0) - DT;
+          else {
+            const before = Math.atan2(Math.sin((b.pPhi ?? 0) - b.pC), Math.cos((b.pPhi ?? 0) - b.pC));
+            b.pPhi = (b.pPhi ?? 0) + (0.6 + 2.6 * (0.5 + 0.5 * k)) * DT * b.dir;
+            const after = Math.atan2(Math.sin(b.pPhi - b.pC), Math.cos(b.pPhi - b.pC));
+            if (k > 0.05 && Math.abs(before) < 1 && Math.sign(before) !== Math.sign(after)) b.pPause = 0.25 + 0.3 * Math.random(); // いちばん外に来た：少しとどまる
+          }
+          const tx = Math.cos(b.pC) * dC + Math.cos(b.pPhi ?? 0) * rho, ty = Math.sin(b.pC) * dC + Math.sin(b.pPhi ?? 0) * rho;
+          let nvx = (tx - b.x) * 4, nvy = (ty - b.y) * 4; const nl = Math.hypot(nvx, nvy); if (nl > 260) { nvx *= 260 / nl; nvy *= 260 / nl; }
+          if ((b.pPause ?? 0) > 0) { nvx *= 0.15; nvy *= 0.15; }
+          b.vx += (nvx - b.vx) * Math.min(1, 6 * DT); b.vy += (nvy - b.vy) * Math.min(1, 6 * DT); speed = Math.hypot(b.vx, b.vy);
+        } else if (b.knockT > 0 || b.postT > 0.2) b.pOn = false;
         { const cap = b.dashT > 0 ? 2800 : 1800; if (speed > cap) { b.vx *= cap / speed; b.vy *= cap / speed; speed = cap; } } // ぶつかって飛ばされたあとは、反対側まで飛んでいかない // 速すぎて突き抜けないように上限
         b.x += b.vx * DT; b.y += b.vy * DT;
         b.trail.push({ x: b.x, y: b.y });
@@ -2341,7 +2375,7 @@ export function Beyblade() {
           } else if (outv > 0) {
             b.vx -= 1.55 * outv * nx; b.vy -= 1.55 * outv * ny;
             { const inn = -(b.vx * nx + b.vy * ny); if (inn < 160) { b.vx -= nx * (160 - inn); b.vy -= ny * (160 - inn); } } // 壁に当たったら、必ずリング内へ戻る向きの速さが残る
-            if (t.flat) { b.eAng = Math.random() * Math.PI; b.er = 0.35 + Math.random() * 0.25; } // 壁に当たると、楕円の向きが変わる（軌道が変わる）
+            if ((t.flat && !b.noFlat)) { b.eAng = Math.random() * Math.PI; b.er = 0.35 + Math.random() * 0.25; } // 壁に当たると、楕円の向きが変わる（軌道が変わる）
             // 相手に強く飛ばされて壁に当たって戻ってくると、持久が少し削られる（自分でぶつかったときは削れない）
             if (outv > 150 && b.knockT > 0) { b.spin = Math.max(0, b.spin - 0.4 * outv); }
           }
@@ -3217,6 +3251,13 @@ export function Beyblade() {
                       ))}
                     </div>
                   )}
+                  {pick(BITS, custom.bit).op && ( // モードを切り替えられるビット（Op）
+                    <div style={{ display: 'flex', gap: 3, width: '100%' }}>
+                      {([[false, '防御モード'], [true, '攻撃モード']] as const).map(([k, l]) => (
+                        <button key={l} onClick={() => setCustom(c => ({ ...c, opAtk: k }))} title={k ? '空力構造の2枚刃と太い軸先で動き回る' : 'いなし4枚刃と細い軸先で攻撃を耐える'} style={{ ...sb(!!custom.opAtk === k, myBey.color), flex: 1, padding: '2px 4px', fontSize: 12 }}>{l}</button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {partPanel()}
               </div>
@@ -3276,6 +3317,16 @@ export function Beyblade() {
                           onChange={e => setCpuSels(cs => cs.map((c, i) => (i !== n ? c : { ...c, low: e.target.value === '' ? undefined : e.target.value === 'low' })))}
                           style={{ padding: '2px 4px', borderRadius: 5, background: '#14204f', color: '#fff', border: '1px solid #2a3566', fontSize: 12.5 }}>
                           <option value="">ランダム</option><option value="normal">ノーマル</option><option value="low">ロー</option>
+                        </select>
+                      </label>
+                    )}
+                    {cpuSels[n].bit && pick(BITS, cpuSels[n].bit).op && (
+                      <label style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        Op
+                        <select value={cpuSels[n].opAtk === undefined ? '' : cpuSels[n].opAtk ? 'atk' : 'def'}
+                          onChange={e => setCpuSels(cs => cs.map((c, i) => (i !== n ? c : { ...c, opAtk: e.target.value === '' ? undefined : e.target.value === 'atk' })))}
+                          style={{ padding: '2px 4px', borderRadius: 5, background: '#14204f', color: '#fff', border: '1px solid #2a3566', fontSize: 12.5 }}>
+                          <option value="">ランダム</option><option value="def">防御</option><option value="atk">攻撃</option>
                         </select>
                       </label>
                     )}
