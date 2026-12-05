@@ -325,10 +325,11 @@ const bladeById = (id: string) => (isCx(id) ? cxBlade(id) : pick(BLADES, id));
 // ラチェット一体型のブレードには、Opビットは付けられない：付いていたら、ほかのビットに替える（used：ほかのベイで使っているビット）
 const fixOp = (c: Custom, used: string[] = []): Custom => (isInt(c) && pick(BITS, c.bit).op ? { ...c, bit: (BITS.find(b => !b.op && !used.includes(b.id)) ?? BITS[0]).id, opAtk: undefined } : c);
 // ビット：モードを切り替えられるビット（Op）は、モードの性能・動きにする
-const bitOf = (c: Custom): PartDef => { const b = pick(BITS, c.bit); return b.op ? (c.opAtk ? { ...b, s: b.op.atk, mv: 'I', mobility: 1.9, type: 'atk' } : { ...b, s: b.op.def, mv: 'B', type: 'def' }) : b; };
+const bitOf = (c: Custom): PartDef => { const b = pick(BITS, c.bit); return b.op ? (c.opAtk ? { ...b, s: b.op.atk, mv: 'I', mobility: 1.9, type: 'atk', bal: (b.bal ?? 1) * 1.36 /* 攻撃モードは、防御モードと同じくらいの勝率になるように */ } : { ...b, s: b.op.def, mv: 'B', type: 'def' }) : b; };
 const bitName = (c: Custom) => { const b = pick(BITS, c.bit); return b.op ? `${b.name}（${c.opAtk ? '攻撃' : '防御'}）` : b.name; };
 const bladeOf = (c: Custom): PartDef => { const b = bladeById(c.blade); return b.low && c.low ? { ...b, s: b.low.s, hid: b.low.hid, height: b.low.height } : b; };
 const isInt = (c: Custom) => !!bladeById(c.blade).integrated; // ラチェット一体型のブレードか
+const noRat = (c: Custom) => isInt(c) || !!BITS.find(b => b.id === c.bit)?.op; // ラチェットを使わないか（一体型のブレード・ラチェット一体型のビットOp）
 
 // ---- カスタマイズ画面のパーツの絵：画像つき版は写真、画像なし版はブレードの外形（当たり判定と同じ形）。ラチェットは刃の数、ビットは名前の文字
 const TYPE_COLOR: Record<string, string> = { atk: '#ef4444', def: '#5aabff', sta: '#4ade80', bal: '#ffd740' };
@@ -411,9 +412,9 @@ function dedupeDeck(deck: Custom[]): Custom[] {
   for (const key of KEYS) {
     const used = new Set<string>();
     for (const c of out) {
-      if (key === 'ratchet' && isInt(c)) continue; // 一体型はラチェットを使わない
+      if (key === 'ratchet' && noRat(c)) continue; // 一体型はラチェットを使わない
       if (used.has(c[key])) {
-        const free = LISTS[key].find(pt => !used.has(pt.id) && !out.some(o => o !== c && o[key] === pt.id && !(key === 'ratchet' && isInt(o))));
+        const free = LISTS[key].find(pt => !used.has(pt.id) && !out.some(o => o !== c && o[key] === pt.id && !(key === 'ratchet' && noRat(o))));
         if (free) c[key] = free.id;
       }
       used.add(c[key]);
@@ -446,7 +447,7 @@ function cxFixDeck(deck: Custom[]): Custom[] {
 function randomDeck(sels: Custom[]): Custom[] {
   const out = sels.map(c => ({ ...c }));
   for (const key of KEYS) {
-    const taken = new Set(out.filter(o => !(key === 'ratchet' && isInt(o))).map(o => o[key]).filter(Boolean));
+    const taken = new Set(out.filter(o => !(key === 'ratchet' && noRat(o))).map(o => o[key]).filter(Boolean));
     // CXは組み合わせの数がとても多いので、ランダムに選ぶときは数個だけ候補に入れる（CXばかりにならないように）
     const ids = key === 'blade' ? [...BLADES.map(b => b.id), ...shuffled(CX_ALL().map(b => b.id)).slice(0, CX_MAINS.length + CX_METALS.length)] : LISTS[key].map(pt => pt.id);
     const pool = shuffled(ids.filter(id => !taken.has(id)));
@@ -464,7 +465,8 @@ const makeDefaultDeck = (): Custom[] => randomDeck([0, 1, 2].map(() => ({ blade:
 function calcStats(c: Custom, hidden = false) {
   const st: Stats = { atk: 0, def: 0, sta: 0, dash: 0, burst: 0 };
   const bl = bladeOf(c), ra = pick(RATCHETS, c.ratchet), bit = bitOf(c);
-  const parts = bl.integrated ? [bl, bit] : [bl, ra, bit]; // ラチェット一体型のブレードは、ラチェットを使わない
+  const nr = bl.integrated || !!bit.op; // ラチェット一体型のブレード・ビット（Op）は、ラチェットを使わない
+  const parts = nr ? [bl, bit] : [bl, ra, bit];
   let weight = 0;
   for (const part of parts) {
     // hidden=true のときは、隠れ性能のあるパーツだけ、その値で計算する（バトル用）
@@ -479,10 +481,10 @@ function calcStats(c: Custom, hidden = false) {
       const adj = bit.syn.blades.includes(bl.id) ? bit.syn.good : bit.syn.bad;
       for (const [k, v] of Object.entries(adj ?? {})) st[k as keyof Stats] += v as number;
     }
-    if (!bl.integrated && ra.burstFloor !== undefined) st.burst = Math.max(st.burst, ra.burstFloor);
+    if (!nr && ra.burstFloor !== undefined) st.burst = Math.max(st.burst, ra.burstFloor);
     if (bl.burstFloor !== undefined) st.burst = Math.max(st.burst, bl.burstFloor);
   }
-  return { st, weight: Math.round(weight * 10) / 10, height: bl.integrated ? bl.height ?? 50 : ra.height ?? 60, bit };
+  return { st, weight: Math.round(weight * 10) / 10, height: bl.integrated ? bl.height ?? 50 : bit.op ? bit.height ?? 60 : ra.height ?? 60, bit };
 }
 
 // Googleアナリティクスに、どのモードを使ったかを送る（計測コードが読み込まれていないときは何もしない）
@@ -492,7 +494,7 @@ function track(name: string, params: Record<string, string> = {}) {
 
 // 結果をXでシェアする（投稿画面を開くだけ。投稿するかは本人が決める）
 const SHARE_URL = 'https://beylog.com/simulator/';
-const customText = (c: Custom) => [bladeById(c.blade).name + (c.low ? '（ロー）' : ''), isInt(c) ? '' : pick(RATCHETS, c.ratchet).name, bitName(c)].filter(Boolean).join(' ');
+const customText = (c: Custom) => [bladeById(c.blade).name + (c.low ? '（ロー）' : ''), noRat(c) ? '' : pick(RATCHETS, c.ratchet).name, bitName(c)].filter(Boolean).join(' ');
 function shareX(text: string, where: string) {
   track('share_x', { where });
   const u = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SHARE_URL)}&hashtags=${encodeURIComponent('ベイブレードX,ベイろぐ')}`;
@@ -510,7 +512,7 @@ function playerId(): string { // ブラウザごとの匿名ID（ログインの
 const SESSION_ID = Math.random().toString(36).slice(2, 10);
 const BUILD = (window as unknown as { __BEY_IMGS?: unknown }).__BEY_IMGS ? 'personal' : 'beylog'; // どちらの版で遊んだか
 const ANALYSIS_HTML = (window as unknown as { __BEY_ANALYSIS?: string }).__BEY_ANALYSIS; // 個人用の版だけ：対戦分析の画面
-const customKey = (c: Custom) => [c.blade, isInt(c) ? '' : c.ratchet, c.bit].join('|') + (c.low ? '|low' : '') + (c.opAtk && pick(BITS, c.bit).op ? '|opA' : ''); // ラチェット一体型はラチェットなし
+const customKey = (c: Custom) => [c.blade, noRat(c) ? '' : c.ratchet, c.bit].join('|') + (c.low ? '|low' : '') + (c.opAtk && pick(BITS, c.bit).op ? '|opA' : ''); // ラチェット一体型はラチェットなし
 // 個人用の版の対戦分析：カスタマイズ画面と同じパーツの一覧を渡す（カスタム比較で使う）
 if (ANALYSIS_HTML) playerId(); // 対戦分析の「自分」が分かるように、この端末のIDを先に作っておく
 if (ANALYSIS_HTML) (window as unknown as { __BEY_PARTS?: unknown }).__BEY_PARTS = {
@@ -541,10 +543,11 @@ function partTypeOf(pt: PartDef): string {
 function buildBey(c: Custom) {
   const bl = bladeOf(c), { st, weight, height, bit } = calcStats(c);
   const ef = calcStats(c, true).st; // バトルの計算用（隠れ性能を含む）。画面には st を出す
-  const tp = tierPow(bl) * (bl.integrated ? 1 : tierPow(pick(RATCHETS, c.ratchet))) * tierPow(bit); // ティア表に合わせた強さ
+  const nr = bl.integrated || !!bit.op;
+  const tp = tierPow(bl) * (nr ? 1 : tierPow(pick(RATCHETS, c.ratchet))) * tierPow(bit); // ティア表に合わせた強さ
   const hBurst = Math.pow(60 / height, 0.8), hSta = Math.pow(height / 60, 0.6); // ラチェットが高いほどバーストされやすく、低いほど持久が上がる（ティア表の注意書き）
   return {
-    name: bl.integrated ? `${bl.name} ${bitName(c)}` : `${bl.name} ${pick(RATCHETS, c.ratchet).name} ${bitName(c)}`,
+    name: nr ? `${bl.name} ${bitName(c)}` : `${bl.name} ${pick(RATCHETS, c.ratchet).name} ${bitName(c)}`,
     color: bl.color ?? '#f59e0b', blades: bl.blades ?? 3, sprite: (isCx(bl.id) ? cxSprite(bl.id) : bl.id in SPRITES ? SPRITES[bl.id] : (SPRITES[bl.id] = loadImg(bl.id))) ?? paintedSprite(bl.id, bl.color ?? '#f59e0b'), // 画像（個人用の版だけ。ブレードのidと同じ名前の画像）
     stats: st, weight, height,
     atk: norm(ef.atk, 90, 1.0) * tp, // 与ダメージ・弾き飛ばす力
@@ -570,7 +573,7 @@ function buildBey(c: Custom) {
     cruise: 360 * Math.sqrt(bit.mobility ?? 1), // 実際の動画：ベイは中央に落ち着いても止まらず、一定の速さで動き回り続ける（Rなど動き回るビットは速く、Hは遅い）
     steady: bit.steady ?? 1,
     exitResist: bit.exitResist ?? 1,
-    comeback: (bl.comeback ?? 1) * (bl.integrated ? 1 : pick(RATCHETS, c.ratchet).comeback ?? 1), // 場外から戻りやすさ
+    comeback: (bl.comeback ?? 1) * (nr ? 1 : pick(RATCHETS, c.ratchet).comeback ?? 1), // 場外から戻りやすさ
     dashCd: Math.min(4, Math.max(0.5, 20 / ef.dash)), // ダッシュ値が高いほど、ダッシュ回数が増える
     split: bl.split ? { bodyMass: ((bl.split.bodyW + bit.weight) / 45) ** 2 * (60 / height), bltMass: (bl.split.bulletW / 45) ** 2 } : null, // バレットグリフォン：分かれたあとの本体（ビット付き）とバレットの重さ
   };
@@ -2813,8 +2816,8 @@ export function Beyblade() {
 
   // 3on3：他のベイで使っているパーツは選べない（公式ルール）
   const usedByOthers = (key: (typeof KEYS)[number]) => {
-    if (key === 'ratchet' && isInt(custom)) return RATCHETS.map(r => r.id); // ラチェット一体型は選べない
-    return mode === '3v3' ? curDeck.filter((c, i) => i !== slot && !(key === 'ratchet' && isInt(c))).map(c => c[key]) : [];
+    if (key === 'ratchet' && noRat(custom)) return RATCHETS.map(r => r.id); // ラチェット一体型は選べない
+    return mode === '3v3' ? curDeck.filter((c, i) => i !== slot && !(key === 'ratchet' && noRat(c))).map(c => c[key]) : [];
   };
 
   const cxBlocked = (k: CxKind) => (mode === '3v3' ? cxUsed(curDeck.filter((_, i) => i !== slot), k) : []);
@@ -2873,7 +2876,7 @@ export function Beyblade() {
   const setBlade = (id: string) => setCustom(c => ({ ...c, blade: mode === '3v3' ? cxFixOne(id, curDeck.filter((_, i) => i !== slot)) : id })); // 3on3のCXは、他のベイと重なるパーツを自動で外す
   const slots: SlotDef[] = (() => {
     const tail: SlotDef[] = [
-      { k: 'ratchet', kind: 'ratchet', label: 'ラチェット', list: RATCHETS, cur: custom.ratchet, set: id => setCustom(c => ({ ...c, ratchet: id })), blocked: usedByOthers('ratchet'), none: isInt(custom) ? '一体型' : undefined },
+      { k: 'ratchet', kind: 'ratchet', label: 'ラチェット', list: RATCHETS, cur: custom.ratchet, set: id => setCustom(c => ({ ...c, ratchet: id })), blocked: usedByOthers('ratchet'), none: noRat(custom) ? '一体型' : undefined },
       { k: 'bit', kind: 'bit', label: 'ビット', list: BITS, cur: custom.bit, set: id => setCustom(c => ({ ...c, bit: id })), blocked: [...usedByOthers('bit'), ...(isInt(custom) ? BITS.filter(b => b.op).map(b => b.id) : [])] },
     ];
     if (!isCx(custom.blade)) return [{ k: 'blade', kind: 'blade', label: 'ブレード', list: BLADES.filter(b => (b.line ?? 'BX') === curLine), cur: custom.blade, set: setBlade, blocked: usedByOthers('blade') }, ...tail];
@@ -2963,7 +2966,7 @@ export function Beyblade() {
           <div data-partlist={s.label}
             onScroll={e => { const el = e.currentTarget, m = el.scrollTop + el.clientHeight < el.scrollHeight - 4; if (!!moreBelow.grid !== m) setMoreBelow(o => ({ ...o, grid: m })); }}
             style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${big ? 126 : 72}px, 1fr))`, gap: 4, alignContent: 'start', overflowY: 'auto', flex: '1 1 0', minHeight: 0, paddingRight: 2, scrollbarWidth: 'thin', scrollbarColor: '#5aabff #0a1030' }}>
-            {s.none && <div style={{ gridColumn: '1 / -1', fontSize: 12, opacity: 0.8, padding: 6 }}>ラチェット一体型のブレードなので、ラチェットは選べません。</div>}
+            {s.none && <div style={{ gridColumn: '1 / -1', fontSize: 12, opacity: 0.8, padding: 6 }}>{isInt(custom) ? 'ラチェット一体型のブレード' : 'ラチェット一体型のビット（Op）'}なので、ラチェットは選べません。</div>}
             {!s.none && shown.length === 0 && <div style={{ gridColumn: '1 / -1', fontSize: 11, opacity: 0.6 }}>まだありません</div>}
             {!s.none && shown.map(pt => {
               const bl = s.blocked.includes(pt.id) && pt.id !== s.cur, on = pt.id === s.cur;
@@ -3234,7 +3237,7 @@ export function Beyblade() {
               <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 8 }}>
                 <div style={{ flex: '0 0 150px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: 6, borderRadius: 10, background: '#0a1030', border: '2px solid #2a3566', overflow: 'hidden' }}>
                   <canvas ref={previewRef} width={170} height={170} style={(() => { const nTog = (bladeById(custom.blade).low ? 1 : 0) + (pick(BITS, custom.bit).op ? 1 : 0), sz = nTog >= 2 ? 56 : nTog ? 78 : 92; return { width: sz, height: sz, flex: '0 0 auto' }; })()} /> {/* 切り替えボタン（ヘルズネザーの高さ・Opのモード）があるときは、画像を小さくして、ボタンが下で切れないようにする */}
-                  <div style={{ fontWeight: 900, fontSize: 13, color: myBey.color, textAlign: 'center', lineHeight: 1.2, }}>{(() => { const w = myBey.name.split(' '), n = isInt(custom) ? 1 : 2; return <><span>{w.slice(0, -n).join(' ')}</span> <span style={{ whiteSpace: 'nowrap' }}>{w.slice(-n).join(' ')}</span></>; })()}</div>
+                  <div style={{ fontWeight: 900, fontSize: 13, color: myBey.color, textAlign: 'center', lineHeight: 1.2, }}>{(() => { const w = myBey.name.split(' '), n = noRat(custom) ? 1 : 2; return <><span>{w.slice(0, -n).join(' ')}</span> <span style={{ whiteSpace: 'nowrap' }}>{w.slice(-n).join(' ')}</span></>; })()}</div>
                   <div style={{ width: '100%' }}>
                     {STAT_LABELS.map(([key, label]) => (
                       <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, marginTop: 2 }}>
@@ -3296,18 +3299,18 @@ export function Beyblade() {
                 {Array.from({ length: mode === '3v3' ? 3 : 1 }, (_, n) => (
                   <div key={n} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 800, color: '#ef4444', fontSize: 13, minWidth: 74 }}>{mode === '3v3' ? `CPUのベイ${n + 1}` : 'CPUのベイ'}</span>
-                    {([['ブレード', [...BLADES, ...CX_ALL()], 'blade'], ['ラチェット', RATCHETS, 'ratchet'], ['ビット', BITS, 'bit']] as const).map(([label, list, key]) => { const cpuInt = !!(cpuSels[n].blade ? bladeById(cpuSels[n].blade) : undefined)?.integrated; return (
+                    {([['ブレード', [...BLADES, ...CX_ALL()], 'blade'], ['ラチェット', RATCHETS, 'ratchet'], ['ビット', BITS, 'bit']] as const).map(([label, list, key]) => { const cpuInt = !!(cpuSels[n].blade ? bladeById(cpuSels[n].blade) : undefined)?.integrated; const cpuNR = cpuInt || !!BITS.find(b => b.id === cpuSels[n].bit)?.op; return (
                       <label key={key} style={{ fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 4 }}>
                         {label}
-                        <select value={key === 'ratchet' && cpuInt ? '' : cpuSels[n][key]} disabled={key === 'ratchet' && cpuInt}
+                        <select value={key === 'ratchet' && cpuNR ? '' : cpuSels[n][key]} disabled={key === 'ratchet' && cpuNR}
                           onChange={e => setCpuSels(cs => cs.map((c, i) => {
                             if (i !== n) return c;
                             const nc = { ...c, [key]: e.target.value };
                             if (key === 'blade' && e.target.value && bladeById(e.target.value).integrated) nc.ratchet = ''; // 一体型のブレードはラチェットなし
                             return nc;
                           }))}
-                          style={{ padding: '2px 4px', borderRadius: 5, background: '#14204f', color: '#fff', border: '1px solid #2a3566', fontSize: 12.5, opacity: key === 'ratchet' && cpuInt ? 0.5 : 1 }}>
-                          <option value="">{key === 'ratchet' && cpuInt ? 'なし（一体型）' : 'ランダム'}</option>
+                          style={{ padding: '2px 4px', borderRadius: 5, background: '#14204f', color: '#fff', border: '1px solid #2a3566', fontSize: 12.5, opacity: key === 'ratchet' && cpuNR ? 0.5 : 1 }}>
+                          <option value="">{key === 'ratchet' && cpuNR ? 'なし（一体型）' : 'ランダム'}</option>
                           {(() => { const opt = (pt: PartDef) => <option key={pt.id} value={pt.id} disabled={(mode === '3v3' && cpuSels.some((c, i) => i !== n && c[key] === pt.id)) || (key === 'bit' && !!pt.op && cpuInt)}>{pt.name}</option>;
                             return key === 'blade' ? (['BX', 'UX', 'CX'] as const).map(L => <optgroup key={L} label={L}>{list.filter(pt => lineOf(pt.id) === L).map(opt)}</optgroup>) : list.map(opt); })()}
                         </select>
