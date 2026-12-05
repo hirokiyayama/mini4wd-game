@@ -826,7 +826,7 @@ interface Bey {
   postT: number; // ぶつかってからの、惰性で動く時間（この間は、ビットごとの円・楕円の動きを切る）
   eAng: number; er: number; // 平らな底のビットの楕円の向き・ひらべったさ
   mode: number; r0: number; osgn: number; // ぶつかったあとの動き：0=そのまま 1=真ん中に戻る 2=その周りを回る（半径・回る向き）
-  outT: number; outKind: 'extreme' | 'over'; outPhi: number; retPlan: boolean; retCount: number; grace: number; // 場外ポケット：滞在時間・出口の種類・戻るか・戻った回数・戻った直後の猶予
+  outT: number; outAt?: number; outKind: 'extreme' | 'over'; outPhi: number; retPlan: boolean; retCount: number; grace: number; // 場外ポケット：滞在時間・出口の種類・戻るか・戻った回数・戻った直後の猶予
   dashesLeft: number; // 残りXダッシュ回数（Eビットは2〜3回まで）
   wild: number; calm: number; // シュートパワーの影響：高いほど最初は暴れる（0〜1）／低いほど落ち着いて動く（0〜1）。10000ではどちらも0
   vAng: number; // 画面に描くときの回転の向き（実際の回転が速すぎると、コマ送りで止まって見える・逆に回って見えるので、描くとき用は別に回す）
@@ -2467,7 +2467,14 @@ export function Beyblade() {
           bey.trail = [];
           { const w = window as unknown as { __ret?: number }; w.__ret = (w.__ret ?? 0) + 1; } // 動作確認用：場外から戻った回数
           spark(bey.x, bey.y, 16); flashRef.current = 0.5;
-        } else { endRound(names[1 - i], bey.outKind); return; }
+        } else {
+          // 両方とも戻れなかったときは「先に入ったほう」の負け（ポイントの種類は先に入ったほうの出口で決まる）
+          // 相手がこのベイより先にポケットに入っていて、相手も戻れない（戻る予定がない・戻る前に回転が尽きる）なら、相手の負けにする
+          const o = beys[1 - i];
+          const oBack = o.retPlan && o.spin - 60 * TT(o).decay * 1.2 * o.outT > 0; // ポケットの中で減るぶんを見込む
+          if (o.outT > 0 && (o.outAt ?? 0) < (bey.outAt ?? 0) && !oBack) { endRound(names[i], o.outKind); return; }
+          endRound(names[1 - i], bey.outKind); return;
+        }
       }
       const waiting = beys.some(x => x.outT > 0); // 片方が場外ポケットにいる間は、バースト・スピンの決着は待つ（もう片方が出口に入ったときは、そのベイもポケットに入れる。先に入ったほうから行方を決める）
       for (let i = 0; i < 2; i++) {
@@ -2486,6 +2493,7 @@ export function Beyblade() {
             beys[1 - i].knockT = 0; // 相手を場外へ飛ばした側：その反動で壁に当たっても、「飛ばされて壁に当たった」扱いで持久を削らない
             bey.outKind = k; bey.outPhi = k === 'extreme' ? 0 : Math.sign(bey.x || 1) * OVER_PHI;
             bey.retPlan = Math.random() < pr;
+            bey.outAt = RSTAT.simT; // 入った時刻（両方戻れなかったときに、先に入ったほうを負けにする）
             // 戻ってくるまでの時間はランダム：すぐ戻るときもあれば、なかなか戻らないときもある（短めが多い）
             bey.outT = bey.retPlan ? 0.4 + Math.pow(Math.random(), 1.6) * 2.8 : 0.9;
             bey.vx *= 0.35; bey.vy *= 0.35; bey.riding = false; bey.holdT = 0;
