@@ -126,12 +126,12 @@ const BITS: PartDef[] = [
   { id: 'UN', bal: 0.89, tier: 3, name: 'UN', desc: 'Nビットより2mm低い設計で、ベイの重心を下げ、低位置からのカウンターをサポートする。', s: { atk: 10, def: 60, sta: 20, dash: 10, burst: 30 }, type: 'def', weight: 1.9, mobility: 0.45, steady: 0.92, exitResist: 1.1 },
   { id: 'I', bal: 0.9, tier: 4, name: 'I', desc: '複数の突起を設けた大型円筒形の軸先がスタジアムに強くグリップし、高速機動の攻撃を実現。', s: { atk: 50, def: 15, sta: 5, dash: 30, burst: 80 }, type: 'atk', weight: 2.4, mobility: 1.9 },
   { id: 'K', bal: 1.05, tier: 2, name: 'K', desc: '角ばった軸先側面でスタジアム内を蹴り、連続攻撃やカウンター防御に繋がる動きを実現。', s: { atk: 35, def: 25, sta: 15, dash: 25, burst: 80 }, type: 'bal', weight: 2.1 },
-  { id: 'T', bal: 0.95, tier: 4, name: 'T', desc: 'すぼまった軸先で序盤の攻撃力と終盤の持久力の両立を実現。', s: { atk: 35, def: 20, sta: 20, dash: 25, burst: 80 }, type: 'bal', weight: 2.3, mv: 'K' },
-  { id: 'P', bal: 0.95, tier: 4, name: 'P', desc: '中心に突起を設けた平らな軸先で、動的な機動から静的な機動に動きが変化。', s: { atk: 25, def: 25, sta: 25, dash: 25, burst: 80 }, type: 'bal', weight: 2.2, mv: 'P' }, // 斜めシュートはKのような動き、水平シュートはBのような動き
-  { id: 'Op', bal: 0.85, tier: 3, name: 'Op', desc: 'いなし4枚刃と細い軸先で攻撃を耐える防御モードと、空力構造の2枚刃を持ち太い軸先で動き回る攻撃モードを選んでセットできる構造。', s: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, type: 'bal', weight: 14.0, op: { def: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, atk: { atk: 50, def: 35, sta: 10, dash: 35, burst: 30 } } }, // 攻撃モードはIのような動き、防御モードはBのような動き
-  { id: 'J', bal: 1.08, tier: 2, name: 'J', desc: '細めの平らな軸先によるスタミナロスを抑えた攻撃と、大型ギヤによる高速Xダッシュを併せ持つ。', s: { atk: 35, def: 10, sta: 15, dash: 40, burst: 80 }, type: 'atk', weight: 2.6, mv: 'K' },
-  { id: 'LP', bal: 1, tier: 3, name: 'LP', desc: 'Pビットより1mm低く設計され、Xダッシュ性能と防御性能を高めた。', s: { atk: 30, def: 15, sta: 30, dash: 25, burst: 80 }, type: 'bal', weight: 2.1, mv: 'P' },
-  { id: 'MT', bal: 1.02, tier: 2, name: 'MT', desc: 'Tビットの軸先がメタル素材になり、重みのある攻撃と粘りのある持久力を両立。', s: { atk: 40, def: 22, sta: 18, dash: 20, burst: 80 }, type: 'bal', weight: 3.4, mv: 'K' },
+  { id: 'T', bal: 0.9, tier: 4, name: 'T', desc: 'すぼまった軸先で序盤の攻撃力と終盤の持久力の両立を実現。', s: { atk: 35, def: 20, sta: 20, dash: 25, burst: 80 }, type: 'bal', weight: 2.3, mv: 'K' },
+  { id: 'P', bal: 0.88, tier: 4, name: 'P', desc: '中心に突起を設けた平らな軸先で、動的な機動から静的な機動に動きが変化。', s: { atk: 25, def: 25, sta: 25, dash: 25, burst: 80 }, type: 'bal', weight: 2.2, mv: 'P' }, // 斜めシュートはKのような動き、水平シュートはBのような動き
+  { id: 'Op', bal: 0.78, tier: 3, name: 'Op', desc: 'いなし4枚刃と細い軸先で攻撃を耐える防御モードと、空力構造の2枚刃を持ち太い軸先で動き回る攻撃モードを選んでセットできる構造。', s: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, type: 'bal', weight: 14.0, op: { def: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, atk: { atk: 50, def: 35, sta: 10, dash: 35, burst: 30 } } }, // 攻撃モードはIのような動き、防御モードはBのような動き
+  { id: 'J', bal: 1.14, tier: 2, name: 'J', desc: '細めの平らな軸先によるスタミナロスを抑えた攻撃と、大型ギヤによる高速Xダッシュを併せ持つ。', s: { atk: 35, def: 10, sta: 15, dash: 40, burst: 80 }, type: 'atk', weight: 2.6, mv: 'K' },
+  { id: 'LP', bal: 0.92, tier: 3, name: 'LP', desc: 'Pビットより1mm低く設計され、Xダッシュ性能と防御性能を高めた。', s: { atk: 30, def: 15, sta: 30, dash: 25, burst: 80 }, type: 'bal', weight: 2.1, mv: 'P' },
+  { id: 'MT', bal: 1.06, tier: 2, name: 'MT', desc: 'Tビットの軸先がメタル素材になり、重みのある攻撃と粘りのある持久力を両立。', s: { atk: 40, def: 22, sta: 18, dash: 20, burst: 80 }, type: 'bal', weight: 3.4, mv: 'K' },
 ];
 
 // ブレードの写真（背景を抜いた画像）。戦闘中・プレビューでこの画像を回して描く
@@ -2986,7 +2986,7 @@ export function Beyblade() {
           <div style={{ flex: '0 0 auto', padding: '3px 6px', borderRadius: 6, background: '#0a1030', border: '1px solid #2a3566', fontSize: 11, lineHeight: 1.35 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 8px', alignItems: 'baseline' }}>
               <b style={{ color: sel.color ?? '#fff', fontSize: 12 }}>{sel.name}</b>
-              {STAT_LABELS.filter(([k]) => sel.s[k] !== undefined).map(([k, label]) => <span key={k}>{label} <b>{sel.s[k]}</b></span>)}
+              {STAT_LABELS.filter(([k]) => sel.s[k] !== undefined).map(([k, label]) => <span key={k}>{label} <b>{sel.op && sel.op.def[k] !== sel.op.atk[k] ? `${sel.op.def[k]}/${sel.op.atk[k]}` : sel.s[k]}</b></span>)}{sel.op && <span style={{ opacity: 0.8 }}>（防御モード/攻撃モード）</span>}
               {sel.height !== undefined && <span>高さ <b>{sel.height}</b></span>}
               <span style={{ opacity: 0.8 }}>{sel.weight}g</span>
             </div>
