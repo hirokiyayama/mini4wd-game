@@ -900,7 +900,7 @@ function makeBey(type: BeyType, x: number, y: number, diag: boolean, aim: { x: n
     orbUntil: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 1.4 + Math.random() * 1.4 : Infinity, orbSp: !diag && !TYPES[type].tip && Math.hypot(x, y) >= RING_R * 0.5 ? 0.55 : 0.95, softDone: false, spiralT: 0, notched: false, prevD: 0, outAng: 0, prevTh: 0, postT: 0, eAng: Math.random() * Math.PI, er: 0.35 + Math.random() * 0.25, mode: 0, r0: 140, osgn: 1, outT: 0, outKind: 'extreme', outPhi: 0, retPlan: false, retCount: 0, grace: 0, vAng: Math.random() * Math.PI * 2, hPh: 3, hT: 0, wild: Math.max(0, (power - 0.5) / 0.5), calm: Math.max(0, (0.5 - power) / 0.5),
     isBody: false, blt: null,
     // 逆走：右回転のベイを、右側のプレイヤーが下のほうから左（リングの回る向きと逆）へ斜めシュートすると、左側のエクストリームラインをギアがかまないまま登っていき、上の凹みまで行ったら、そのまま降りてくる（左回転はしない）
-    rev: diag && TYPES[type].spinDir === 1 && (130 + 140 * power) * (mob > 1 ? 1.3 * mob * mob : 1) * 0.9 <= 300 /* 勢いが強すぎる（R・LR）と、ラインや壁にぶつかって跳ね返るので逆走しない */ && x > 0 && x < 95 && y > RING_R * 0.36 && !!aim && (aim.x * -y + aim.y * x) / (Math.hypot(x, y) || 1) > Math.cos((40 * Math.PI) / 180) ? 1 : 0, revT: 0, // 向きが、ラインをたどる向き（逆向き）から40度以内＝ラインに浅い角度で入るときだけ
+    rev: diag && TYPES[type].spinDir === 1 && (130 + 140 * power) * (mob > 1 ? 1.3 * mob * mob : 1) * 0.9 <= 300 /* 勢いが強すぎる（R・LR）と、ラインや壁にぶつかって跳ね返るので逆走しない */ && x > 0 && x < 95 && y > RING_R * 0.36 && !!aim && (aim.x * -y + aim.y * x) / (Math.hypot(x, y) || 1) > Math.cos((35 * Math.PI) / 180) ? 1 : 0, revT: 0, // 向きが、ラインをたどる向き（逆向き）から35度以内＝ラインに浅い角度で入るときだけ
     dashesLeft: TYPES[type].dashLimit ? TYPES[type].dashLimit![0] + Math.floor(Math.random() * (TYPES[type].dashLimit![1] - TYPES[type].dashLimit![0] + 1)) : Infinity,
   };
 }
