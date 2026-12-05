@@ -821,7 +821,7 @@ interface Bey {
   ph0: number; // 進路のゆれの位相
   dAt: number; // （未使用）
   calmT: number; // 凹みから戻ったあと、しばらくは、勢いをつけない時間
-  rev?: number; revT?: number; revEnd?: number; // 逆走：0=なし 1=リングへ向かう 2=リングを逆向きに登る 3=左上でとどまる
+  rev?: number; revT?: number; // 逆走：0=なし 1=リングへ向かう 2=リングを逆向きに登る 3=左上でとどまる
   softDone: boolean; spiralT: number; orbR: number; orbUntil: number; orbSp: number; diagShot: boolean; notched: boolean; prevD: number; prevRg?: number; prevX?: number; prevY?: number; // 斜めシュートか／上の凹みで一度とどまったか／前の位置のリングからの距離
   outAng: number; prevTh: number; // リングの外側を回った角度（1周回ったら、次の動きに移る）
   postT: number; // ぶつかってからの、惰性で動く時間（この間は、ビットごとの円・楕円の動きを切る）
@@ -2043,14 +2043,14 @@ export function Beyblade() {
               // 斜面をふくらみながら、ラインに浅い角度で近づいていく
               const sp = Math.max(170, b.push * 0.9), gx = -b.y / d + 0.5 * b.x / d, gy = b.x / d + 0.5 * b.y / d, gl = Math.hypot(gx, gy) || 1;
               b.vx += ((gx / gl) * sp - b.vx) * 2.5 * DT; b.vy += ((gy / gl) * sp - b.vy) * 2.5 * DT;
-              if (d >= rg - 6) { b.rev = 2; b.revT = 0; b.revEnd = 0.7 + Math.random() * 2.3; } // 降りてくるタイミングはランダム（途中で降りることも、凹みまで登りきることもある）
+              if (d >= rg - 6) { b.rev = 2; b.revT = 0; }
             } else if (b.rev === 2) { // ラインに沿って、ギアがかまないまま、ゆっくり登る
               b.revT = (b.revT ?? 0) + DT;
               const left = Math.max(0, TARGET - th), sp = (85 + 140 * Math.min(1, left / 2.2)) * (0.65 + 0.35 * Math.min(1, (b.revT ?? 0) / 0.4)); // ラインに当たった直後は少し失速する
               const tx = -b.y / d, ty = b.x / d, fix = (rg - d) * 6;
               b.vx = tx * sp + (b.x / d) * fix; b.vy = ty * sp + (b.y / d) * fix;
-              if (th >= TARGET || th < Math.PI * 0.3 || (b.revT ?? 0) > (b.revEnd ?? 5)) { b.rev = 3; b.revT = 0; }
-            } else { // 凹みに着いた：とどまらず、そのまま降りてくる
+              if (th >= TARGET || th < Math.PI * 0.3 || (b.revT ?? 0) > 5) { b.rev = 3; b.revT = Math.random() < 0.35 ? 0 : 0.2 + Math.random() * 1.3; } // 凹みまで登りきったら、少しとどまるか、すぐ降りてくる（とどまる時間はランダム）
+            } else { // 凹みに着いた：ランダムな時間だけとどまって（すぐのときもある）、降りてくる
               b.revT = (b.revT ?? 0) - DT;
               const fix = (rg - d) * 6;
               b.vx = (b.x / d) * fix + (Math.random() - 0.5) * 30; b.vy = (b.y / d) * fix + (Math.random() - 0.5) * 30;
