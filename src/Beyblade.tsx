@@ -115,7 +115,7 @@ const RATCHETS: PartDef[] = [
   { id: 'r965', bal: 0.95, tier: 2, name: '9-65', desc: 'ベイを低めにセットするパーツ。ビットのバースト耐性を一定にする構造によりブレが少ない、シンプルタイプのラチェット。連打に優れた9枚刃を採用。', s: { atk: 13, def: 10, sta: 7 }, height: 65, weight: 4.3, burstFloor: 50 },
 ];
 const BITS: PartDef[] = [
-  { id: 'E', bal: 1.03, name: 'E', desc: '大型のガイドが付いた設計で姿勢をキープしやすく、Xダッシュ時に軸先が浮き上がりスマッシュ攻撃が可能。', s: { atk: 30, def: 15, sta: 20, dash: 35, burst: 30 }, type: 'bal', weight: 3.1, smash: 1.35, absorbBit: 1, dashLimit: [2, 3] },
+  { id: 'E', bal: 1.08, name: 'E', desc: '大型のガイドが付いた設計で姿勢をキープしやすく、Xダッシュ時に軸先が浮き上がりスマッシュ攻撃が可能。', s: { atk: 30, def: 15, sta: 20, dash: 35, burst: 30 }, type: 'bal', weight: 3.1, smash: 1.35, absorbBit: 1, dashLimit: [2, 3] },
   { id: 'B', bal: 1.08, name: 'B', desc: '球状の軸先による、程よい動きで攻撃をかわし高い持久力を実現。', s: { atk: 15, def: 25, sta: 50, dash: 10, burst: 30 }, weight: 2.1 },
   { id: 'FB', bal: 1.06, name: 'FB', desc: 'ラチェットに対してフリー回転するビット。細めで球状の軸先により回転のロスを減らす設計。', s: { atk: 10, def: 25, sta: 60, dash: 5, burst: 30 }, weight: 2.0 },
   { id: 'R', bal: 1.0, name: 'R', desc: '10枚歯ギヤでXダッシュの速度を抑える分、ダッシュ回数を増やす設計。', s: { atk: 40, def: 10, sta: 20, dash: 30, burst: 80 }, weight: 2.1, mobility: 1.8 },
@@ -556,7 +556,7 @@ function buildBey(c: Custom) {
     def: norm(ef.def, 55, 0.45) * tp, // 被スピンダメージの軽減
     decay: (0.85 / norm(ef.sta, 90, 0.6)) * hSta / tp, // 持久が高いほど回転が減りにくい
     mass: (weight / 45) ** 2 * (60 / height), // 重いほど、ラチェットが低いほど、飛ばされにくい
-    burstRes: norm(ef.burst, 55, 0.77) * (1 + ((bl.burstMod ?? 1) - 1) * (bit.id === 'E' ? 1 : 0.3)) * (bl.burstTough ?? 1) * hBurst, // バースト耐性：ビットのバースト値の差をしっかり効かせる（30で約20%・80で約10%）。ティアの倍率は掛けない。ブレードの形状による差は、Eビットのときに大きく出る
+    burstRes: norm(ef.burst, 55, 0.77) * (1 + ((bl.burstMod ?? 1) - 1) * 0.3) * (bl.burstTough ?? 1) * hBurst, // バースト耐性：ビットのバースト値の差をしっかり効かせる（30で約20%・80で約10%）。ティアの倍率は掛けない。ブレードの形状による差は、どのビットでも同じだけ（3割）効く
     dash: bit.dashSpeed ?? 1, // Xダッシュの速さ
     dashCost: bit.dashCost ?? 1, // Xダッシュで失う持久の倍率
     kick: bl.kick ?? 1, // 相手を弾く力の倍率
