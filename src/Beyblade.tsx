@@ -505,6 +505,7 @@ const xb: React.CSSProperties = { padding: '9px 18px', fontSize: 15, fontWeight:
 
 // ---- 対戦結果の記録（分析用・画面には何も出さない） ----
 // bey.html / bey-personal.html の window.__BEY_LOG_URL（ベイろぐのWordPressのプラグイン）に送る。空なら送らない
+const DIAG_FIRST_BURST = 0.9; // 斜めシュートのベイが初撃でバーストされる確率の倍率
 const RSTAT = { hits: 0, lastHit: -9, firstHit: -1, t0: 0, simT: 0 }; // 1ラウンドのぶつかった回数・最初にぶつかった時間（時間はバトルの中の秒）
 const nowSec = () => RSTAT.simT;
 function playerId(): string { // ブラウザごとの匿名ID（ログインの代わり）
@@ -555,7 +556,7 @@ function buildBey(c: Custom) {
     def: norm(ef.def, 55, 0.45) * tp, // 被スピンダメージの軽減
     decay: (0.85 / norm(ef.sta, 90, 0.6)) * hSta / tp, // 持久が高いほど回転が減りにくい
     mass: (weight / 45) ** 2 * (60 / height), // 重いほど、ラチェットが低いほど、飛ばされにくい
-    burstRes: norm(ef.burst, 55, 0.35) * (1 + ((bl.burstMod ?? 1) - 1) * (bit.id === 'E' ? 1 : 0.3)) * (bl.burstTough ?? 1) * hBurst * tp, // ブレードの形状による差は、Eビットのときに大きく出る // バースト耐性（ビットの値）
+    burstRes: norm(ef.burst, 55, 0.77) * (1 + ((bl.burstMod ?? 1) - 1) * (bit.id === 'E' ? 1 : 0.3)) * (bl.burstTough ?? 1) * hBurst, // バースト耐性：ビットのバースト値の差をしっかり効かせる（30で約20%・80で約10%）。ティアの倍率は掛けない。ブレードの形状による差は、Eビットのときに大きく出る
     dash: bit.dashSpeed ?? 1, // Xダッシュの速さ
     dashCost: bit.dashCost ?? 1, // Xダッシュで失う持久の倍率
     kick: bl.kick ?? 1, // 相手を弾く力の倍率
@@ -2471,7 +2472,8 @@ export function Beyblade() {
               const sf = Math.max(0, (v.spin / v.spinMax - 0.2) / 0.8);
               const hardness = Math.min(1.5, Math.max(0, (impact - 300) / 450));
               const attSpin = Math.max(0.3, att.spin / att.spinMax);
-              if (Math.random() < (0.13 * hardness * tAtt.atk * attSpin * sf * (1 + 0.3 * (att === a ? hsA : hsB))) / (tv.burstRes * (1 + 0.15 * (v === a ? hsA : hsB)))) v.burst = 100;
+              const diagFirst = v.diagShot && RSTAT.hits <= 1 ? DIAG_FIRST_BURST : 1; // 斜めシュートのベイは、最初にぶつかったときだけバーストされにくい（当たって水平になったら関係ない）
+              if (Math.random() < diagFirst * (0.13 * hardness * tAtt.atk * attSpin * sf * (1 + 0.3 * (att === a ? hsA : hsB))) / (tv.burstRes * (1 + 0.15 * (v === a ? hsA : hsB)))) v.burst = 100;
             };
             tryBurst(a, ta, b, tb);
             tryBurst(b, tb, a, ta);
