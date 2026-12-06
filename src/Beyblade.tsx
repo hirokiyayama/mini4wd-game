@@ -505,7 +505,7 @@ const xb: React.CSSProperties = { padding: '9px 18px', fontSize: 15, fontWeight:
 
 // ---- 対戦結果の記録（分析用・画面には何も出さない） ----
 // bey.html / bey-personal.html の window.__BEY_LOG_URL（ベイろぐのWordPressのプラグイン）に送る。空なら送らない
-const DIAG_FIRST_BURST = 0.9; // 斜めシュートのベイが初撃でバーストされる確率の倍率
+const DIAG_FIRST_BURST = 0.1; // 斜めシュートのベイが初撃でバーストされる確率から引く値（20%→10%）
 const RSTAT = { hits: 0, lastHit: -9, firstHit: -1, t0: 0, simT: 0 }; // 1ラウンドのぶつかった回数・最初にぶつかった時間（時間はバトルの中の秒）
 const nowSec = () => RSTAT.simT;
 function playerId(): string { // ブラウザごとの匿名ID（ログインの代わり）
@@ -2472,8 +2472,8 @@ export function Beyblade() {
               const sf = Math.max(0, (v.spin / v.spinMax - 0.2) / 0.8);
               const hardness = Math.min(1.5, Math.max(0, (impact - 300) / 450));
               const attSpin = Math.max(0.3, att.spin / att.spinMax);
-              const diagFirst = v.diagShot && RSTAT.hits <= 1 ? DIAG_FIRST_BURST : 1; // 斜めシュートのベイは、最初にぶつかったときだけバーストされにくい（当たって水平になったら関係ない）
-              if (Math.random() < diagFirst * (0.13 * hardness * tAtt.atk * attSpin * sf * (1 + 0.3 * (att === a ? hsA : hsB))) / (tv.burstRes * (1 + 0.15 * (v === a ? hsA : hsB)))) v.burst = 100;
+              const diagFirst = v.diagShot && RSTAT.hits <= 1 ? DIAG_FIRST_BURST : 0; // 斜めシュートのベイは、最初にぶつかったときだけバーストされにくい（当たって水平になったら関係ない）
+              if (Math.random() < -diagFirst + (0.13 * hardness * tAtt.atk * attSpin * sf * (1 + 0.3 * (att === a ? hsA : hsB))) / (tv.burstRes * (1 + 0.15 * (v === a ? hsA : hsB)))) v.burst = 100;
             };
             tryBurst(a, ta, b, tb);
             tryBurst(b, tb, a, ta);
