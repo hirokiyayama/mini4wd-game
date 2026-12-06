@@ -116,22 +116,22 @@ const RATCHETS: PartDef[] = [
 ];
 const BITS: PartDef[] = [
   { id: 'E', bal: 1.03, name: 'E', desc: '大型のガイドが付いた設計で姿勢をキープしやすく、Xダッシュ時に軸先が浮き上がりスマッシュ攻撃が可能。', s: { atk: 30, def: 15, sta: 20, dash: 35, burst: 30 }, type: 'bal', weight: 3.1, smash: 1.35, absorbBit: 1, dashLimit: [2, 3] },
-  { id: 'B', name: 'B', desc: '球状の軸先による、程よい動きで攻撃をかわし高い持久力を実現。', s: { atk: 15, def: 25, sta: 50, dash: 10, burst: 30 }, weight: 2.1 },
+  { id: 'B', bal: 1.08, name: 'B', desc: '球状の軸先による、程よい動きで攻撃をかわし高い持久力を実現。', s: { atk: 15, def: 25, sta: 50, dash: 10, burst: 30 }, weight: 2.1 },
   { id: 'FB', bal: 1.06, name: 'FB', desc: 'ラチェットに対してフリー回転するビット。細めで球状の軸先により回転のロスを減らす設計。', s: { atk: 10, def: 25, sta: 60, dash: 5, burst: 30 }, weight: 2.0 },
   { id: 'R', bal: 0.96, name: 'R', desc: '10枚歯ギヤでXダッシュの速度を抑える分、ダッシュ回数を増やす設計。', s: { atk: 40, def: 10, sta: 20, dash: 30, burst: 80 }, weight: 2.1, mobility: 1.8 },
   { id: 'LR', bal: 1.03, name: 'LR', desc: 'Rビットより1mm低く設計され、アッパー攻撃を得意とする。', s: { atk: 45, def: 5, sta: 15, dash: 35, burst: 80 }, weight: 2.0, mobility: 1.8 },
-  { id: 'H', bal: 0.88, name: 'H', desc: '軸先側の6つの平面形状がベイの傾きを抑制し、常に安定した体勢を保持し続ける設計。', s: { atk: 30, def: 35, sta: 20, dash: 15, burst: 80 }, type: 'bal', weight: 2.6, mobility: 0.45, steady: 0.92, exitResist: 1.1 },
+  { id: 'H', bal: 0.96, name: 'H', desc: '軸先側の6つの平面形状がベイの傾きを抑制し、常に安定した体勢を保持し続ける設計。', s: { atk: 30, def: 35, sta: 20, dash: 15, burst: 80 }, type: 'bal', weight: 2.6, mobility: 0.45, steady: 0.92, exitResist: 1.1 },
   { id: 'L', bal: 1.12, tier: 2, name: 'L', desc: '3段階の高さを持つ軸先により、低速・中速・高速の3パターンの攻撃速度を実現。', s: { atk: 40, def: 5, sta: 15, dash: 40, burst: 80 }, weight: 2.7, syn: { blades: ['meteor', 'glory'], good: { atk: 20, sta: 5 }, bad: { atk: -20, sta: -10, dash: -10 } } },
   { id: 'Nr', name: 'Nr', desc: '細い球状の軸先で長く回り、10枚刃ギヤでXダッシュ時の速度を抑えスタミナロスを軽減する設計。', s: { atk: 15, def: 20, sta: 60, dash: 5, burst: 30 }, weight: 1.9, dashCost: 0.4, syn: { blades: ['wizard', 'knight2'], good: { sta: 20 } } },
-  { id: 'UN', bal: 0.89, tier: 3, name: 'UN', desc: 'Nビットより2mm低い設計で、ベイの重心を下げ、低位置からのカウンターをサポートする。', s: { atk: 10, def: 60, sta: 20, dash: 10, burst: 30 }, type: 'def', weight: 1.9, mobility: 0.45, steady: 0.92, exitResist: 1.1 },
+  { id: 'UN', bal: 0.95, tier: 3, name: 'UN', desc: 'Nビットより2mm低い設計で、ベイの重心を下げ、低位置からのカウンターをサポートする。', s: { atk: 10, def: 60, sta: 20, dash: 10, burst: 30 }, type: 'def', weight: 1.9, mobility: 0.45, steady: 0.92, exitResist: 1.1 },
   { id: 'I', bal: 0.9, tier: 4, name: 'I', desc: '複数の突起を設けた大型円筒形の軸先がスタジアムに強くグリップし、高速機動の攻撃を実現。', s: { atk: 50, def: 15, sta: 5, dash: 30, burst: 80 }, type: 'atk', weight: 2.4, mobility: 1.9 },
   { id: 'K', bal: 1.05, tier: 2, name: 'K', desc: '角ばった軸先側面でスタジアム内を蹴り、連続攻撃やカウンター防御に繋がる動きを実現。', s: { atk: 35, def: 25, sta: 15, dash: 25, burst: 80 }, type: 'bal', weight: 2.1 },
-  { id: 'T', bal: 0.9, tier: 4, name: 'T', desc: 'すぼまった軸先で序盤の攻撃力と終盤の持久力の両立を実現。', s: { atk: 35, def: 20, sta: 20, dash: 25, burst: 80 }, type: 'bal', weight: 2.3, mv: 'K' },
-  { id: 'P', bal: 0.88, tier: 4, name: 'P', desc: '中心に突起を設けた平らな軸先で、動的な機動から静的な機動に動きが変化。', s: { atk: 25, def: 25, sta: 25, dash: 25, burst: 80 }, type: 'bal', weight: 2.2, mv: 'P' }, // 斜めシュートはKのような動き、水平シュートはBのような動き
-  { id: 'Op', bal: 0.78, tier: 3, name: 'Op', desc: 'いなし4枚刃と細い軸先で攻撃を耐える防御モードと、空力構造の2枚刃を持ち太い軸先で動き回る攻撃モードを選んでセットできる構造。', s: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, type: 'bal', weight: 14.0, op: { def: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, atk: { atk: 50, def: 35, sta: 10, dash: 35, burst: 30 } } }, // 攻撃モードはIのような動き、防御モードはBのような動き
-  { id: 'J', bal: 1.14, tier: 2, name: 'J', desc: '細めの平らな軸先によるスタミナロスを抑えた攻撃と、大型ギヤによる高速Xダッシュを併せ持つ。', s: { atk: 35, def: 10, sta: 15, dash: 40, burst: 80 }, type: 'atk', weight: 2.6, mv: 'K' },
-  { id: 'LP', bal: 0.92, tier: 3, name: 'LP', desc: 'Pビットより1mm低く設計され、Xダッシュ性能と防御性能を高めた。', s: { atk: 30, def: 15, sta: 30, dash: 25, burst: 80 }, type: 'bal', weight: 2.1, mv: 'P' },
-  { id: 'MT', bal: 1.06, tier: 2, name: 'MT', desc: 'Tビットの軸先がメタル素材になり、重みのある攻撃と粘りのある持久力を両立。', s: { atk: 40, def: 22, sta: 18, dash: 20, burst: 80 }, type: 'bal', weight: 3.4, mv: 'K' },
+  { id: 'T', bal: 0.86, tier: 4, name: 'T', desc: 'すぼまった軸先で序盤の攻撃力と終盤の持久力の両立を実現。', s: { atk: 35, def: 20, sta: 20, dash: 25, burst: 80 }, type: 'bal', weight: 2.3, mv: 'K' },
+  { id: 'P', bal: 0.84, tier: 4, name: 'P', desc: '中心に突起を設けた平らな軸先で、動的な機動から静的な機動に動きが変化。', s: { atk: 25, def: 25, sta: 25, dash: 25, burst: 80 }, type: 'bal', weight: 2.2, mv: 'P' }, // 斜めシュートはKのような動き、水平シュートはBのような動き
+  { id: 'Op', bal: 0.84, tier: 3, name: 'Op', desc: 'いなし4枚刃と細い軸先で攻撃を耐える防御モードと、空力構造の2枚刃を持ち太い軸先で動き回る攻撃モードを選んでセットできる構造。', s: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, type: 'bal', weight: 14.0, op: { def: { atk: 20, def: 50, sta: 50, dash: 10, burst: 30 }, atk: { atk: 50, def: 35, sta: 10, dash: 35, burst: 30 } } }, // 攻撃モードはIのような動き、防御モードはBのような動き
+  { id: 'J', bal: 1.1, tier: 2, name: 'J', desc: '細めの平らな軸先によるスタミナロスを抑えた攻撃と、大型ギヤによる高速Xダッシュを併せ持つ。', s: { atk: 35, def: 10, sta: 15, dash: 40, burst: 80 }, type: 'atk', weight: 2.6, mv: 'K' },
+  { id: 'LP', bal: 0.95, tier: 3, name: 'LP', desc: 'Pビットより1mm低く設計され、Xダッシュ性能と防御性能を高めた。', s: { atk: 30, def: 15, sta: 30, dash: 25, burst: 80 }, type: 'bal', weight: 2.1, mv: 'P' },
+  { id: 'MT', bal: 1.0, tier: 2, name: 'MT', desc: 'Tビットの軸先がメタル素材になり、重みのある攻撃と粘りのある持久力を両立。', s: { atk: 40, def: 22, sta: 18, dash: 20, burst: 80 }, type: 'bal', weight: 3.4, mv: 'K' },
 ];
 
 // ブレードの写真（背景を抜いた画像）。戦闘中・プレビューでこの画像を回して描く
