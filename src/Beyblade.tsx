@@ -482,6 +482,7 @@ function calcStats(c: Custom, hidden = false) {
       const adj = bit.syn.blades.includes(bl.id) ? bit.syn.good : bit.syn.bad;
       for (const [k, v] of Object.entries(adj ?? {})) st[k as keyof Stats] += v as number;
     }
+    if (bl.id === 'meteor' && bit.id === 'L') st.sta -= 5; // メテオ＋Lは相性の持久＋5なし（攻撃＋20だけ）
     if (bl.id === 'cobalt' && bit.id === 'E') st.burst += 20 - (bit.s.burst ?? 0); // コバルトドラグーン＋Eは強すぎるので、Eのバースト耐性を20として計算（画面の表示は30のまま）
     if (!nr && ra.burstFloor !== undefined) st.burst = Math.max(st.burst, ra.burstFloor);
     if (bl.burstFloor !== undefined) st.burst = Math.max(st.burst, bl.burstFloor);
