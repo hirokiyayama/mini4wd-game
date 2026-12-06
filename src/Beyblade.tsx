@@ -533,7 +533,7 @@ const norm = (v: number, ref: number, k: number) => Math.max(0.3, 1 + k * (v / r
 // ティア表：https://docs.google.com/spreadsheets/d/16ubBwJc3xgnxmZ5GcFnMk6HznfX2o6r_wU0Am8o9wRc （ブレード・ラチェット・ビットの3シート。ティア1が一番強い）
 // 各パーツの tier にティアを書き、bal は同じティア同士の勝率がそろうように、たくさんのラウンドを走らせて決めた値
 // ティアごとの強さ（バトルの計算だけ）：ティアが1つ下がるごとに、攻撃・防御・持久・バースト耐性が少しずつ下がる
-const ABSORB_COMBO: Record<string, number> = { 'cobalt+E': 0.07, 'meteor+E': 0.03, 'meteor+L': 0.03 }; // 回転吸収できる組み合わせと、強い当たり1回で奪う相手の回転の割合
+const ABSORB_COMBO: Record<string, number> = { 'cobalt+E': 0.07, 'meteor+E': 0, 'meteor+L': 0 }; // 回転吸収できる組み合わせと、強い当たり1回で奪う相手の回転の割合
 const COBALT_E = 1; // コバルトドラグーン＋Eの強さの微調整
 const TIER_POW = [1, 1, 0.92, 0.85, 0.78, 0.72, 0.66];
 const tierPow = (pt: PartDef | undefined) => (pt ? (TIER_POW[pt.tier ?? 1] ?? 0.66) * (pt.bal ?? 1) : 1);
