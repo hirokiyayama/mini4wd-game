@@ -85,7 +85,7 @@ interface PartDef {
 }
 const BLADES: PartDef[] = [
   { id: 'meteor', line: 'UX', bal: 1.2, tier: 2, name: 'メテオドラグーン', desc: '大型ラバー軸が搭載された3枚刃で、強烈な一撃を繰り出す。メタルが塗装され性能がアップしている。', s: { atk: 75, def: 15, sta: 35 }, weight: 39.0, color: '#c4b5fd', blades: 3, spinDir: -1, absorb: 0.45, burstMod: 1.5 },
-  { id: 'cobalt', line: 'BX', bal: 1.14, tier: 3, name: 'コバルトドラグーン', desc: '先端が分厚い4枚のアッパー刃による高い弾き性能を持った左回転ブレード。', s: { atk: 60, def: 15, sta: 25 }, weight: 37.9, color: '#3b82f6', blades: 4, spinDir: -1, absorb: 1.0, burstMod: 1.0 },
+  { id: 'cobalt', line: 'BX', bal: 1.14, tier: 5, name: 'コバルトドラグーン', desc: '先端が分厚い4枚のアッパー刃による高い弾き性能を持った左回転ブレード。', s: { atk: 60, def: 15, sta: 25 }, weight: 37.9, color: '#3b82f6', blades: 4, spinDir: -1, absorb: 1.0, burstMod: 1.0 },
   { id: 'wizard', line: 'UX', bal: 1.03, name: 'ウィザードロッド', desc: '外重心かつ径の大きい5枚刃形状で、遠心力を生み出すことに特化した設計。', s: { atk: 15, def: 25, sta: 60 }, weight: 35.1, color: '#fbbf24', blades: 5 },
   { id: 'aero', line: 'UX', bal: 0.94, tier: 2, name: 'エアロペガサス', desc: '大型の3枚刃が高い打撃力を生む設計。メタルが二重に塗装され性能がアップしている。', s: { atk: 70, def: 30, sta: 35 }, weight: 38.7, color: '#38bdf8', blades: 3 },
   { id: 'shark', line: 'UX', bal: 1.1, name: 'シャークスケイル', desc: '打撃部位を複数備えた大型2枚刃で、低い位置からの強烈なアッパー攻撃に特化した設計。', s: { atk: 70, def: 15, sta: 15 }, weight: 37.3, color: '#8b5cf6', blades: 2 },
@@ -533,6 +533,7 @@ const norm = (v: number, ref: number, k: number) => Math.max(0.3, 1 + k * (v / r
 // ティア表：https://docs.google.com/spreadsheets/d/16ubBwJc3xgnxmZ5GcFnMk6HznfX2o6r_wU0Am8o9wRc （ブレード・ラチェット・ビットの3シート。ティア1が一番強い）
 // 各パーツの tier にティアを書き、bal は同じティア同士の勝率がそろうように、たくさんのラウンドを走らせて決めた値
 // ティアごとの強さ（バトルの計算だけ）：ティアが1つ下がるごとに、攻撃・防御・持久・バースト耐性が少しずつ下がる
+const COBALT_E = 1; // コバルトドラグーン＋Eの強さの微調整
 const TIER_POW = [1, 1, 0.92, 0.85, 0.78, 0.72, 0.66];
 const tierPow = (pt: PartDef | undefined) => (pt ? (TIER_POW[pt.tier ?? 1] ?? 0.66) * (pt.bal ?? 1) : 1);
 // パーツのタイプ（アタック/ディフェンス/スタミナ/バランス）。書いていなければ性能から決める
@@ -546,7 +547,8 @@ function buildBey(c: Custom) {
   const bl = bladeOf(c), { st, weight, height, bit } = calcStats(c);
   const ef = calcStats(c, true).st; // バトルの計算用（隠れ性能を含む）。画面には st を出す
   const nr = bl.integrated || !!bit.op;
-  const tp = tierPow(bl) * (nr ? 1 : tierPow(pick(RATCHETS, c.ratchet))) * tierPow(bit); // ティア表に合わせた強さ
+  const comboTier = bl.id === 'cobalt' && bit.id === 'E' ? (TIER_POW[3] / TIER_POW[5]) * COBALT_E : 1; // コバルトドラグーンはふだんティア5、Eビットのときだけティア3（ティア表）
+  const tp = tierPow(bl) * (nr ? 1 : tierPow(pick(RATCHETS, c.ratchet))) * tierPow(bit) * comboTier; // ティア表に合わせた強さ
   const hBurst = Math.pow(60 / height, 0.8), hSta = Math.pow(height / 60, 0.6); // ラチェットが高いほどバーストされやすく、低いほど持久が上がる（ティア表の注意書き）
   return {
     name: nr ? `${bl.name} ${bitName(c)}` : `${bl.name} ${pick(RATCHETS, c.ratchet).name} ${bitName(c)}`,
