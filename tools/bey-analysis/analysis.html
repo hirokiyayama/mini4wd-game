@@ -48,7 +48,6 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <h1>ベイX 対戦分析</h1>
   <span id="status" class="note" style="margin:0"></span>
   <span style="flex:1"></span>
-  <button id="demo">仮のデータで見る</button>
   <button id="srcBtn">データの読み込み設定</button>
 </header>
 <main>
@@ -89,9 +88,7 @@ function parseCSV(t) {
   return out.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
 function setRows(rows, from) { ROWS = rows; const nb = b => rows.filter(r => r.build === b).length; $('status').textContent = `${rows.length}ラウンド（画像なし ${nb('beylog')}・画像あり ${nb('personal')}／${from}）`; build(); }
-let DEMO = false;
 async function loadUrl(quiet) {
-  if (DEMO) return;
   const url = $('url').value.trim(), key = $('key').value.trim();
   if (!url) { $('src').classList.add('show'); return; }
   if (!AUTO) { ls.set('bey_an_url', url); ls.set('bey_an_key', key); }
@@ -113,60 +110,6 @@ $('file').onchange = async e => {
 };
 $('load').onclick = () => loadUrl(); $('srcBtn').onclick = () => $('src').classList.toggle('show');
 $('url').value = ls.get('bey_an_url'); $('key').value = ls.get('bey_an_key');
-
-// ---------- 仮のデータ（表示の確認用。本物のデータには混ざらない） ----------
-function demoRows() {
-  // [カスタムのid, 名前, 強さ, タイプ（atk/def/sta/bal）]
-  const C = [
-    ['shark|r360|R', 'シャークスケイル 3-60 R', 0.9, 'atk'], ['wizard|r960|B', 'ウィザードロッド 9-60 B', 0.85, 'sta'], ['aero|r160|E', 'エアロペガサス 1-60 E', 0.8, 'atk'],
-    ['glory||LR', 'グローリーワルキューレ LR', 0.75, 'atk'], ['meteor|r360|R', 'メテオドラグーン 3-60 R', 0.75, 'atk'], ['cobalt|r760|E', 'コバルトドラグーン 7-60 E', 0.7, 'atk'],
-    ['knight2|r360|H', 'ナイトシールドV2 3-60 H', 0.7, 'def'], ['zeke|r160|LR', 'ジークスペリオン 1-60 LR', 0.7, 'atk'], ['phoenix|r960|H', 'フェニックスウイング 9-60 H', 0.6, 'bal'],
-    ['hells||B', 'ヘルズネザー B', 0.55, 'sta'], ['wyvern|r160|R', 'ワイバーンホバー 1-60 R', 0.55, 'sta'], ['bullet||R', 'バレットグリフォン R', 0.5, 'atk'],
-    ['luster|r560|K', 'ラスタードラグーン 5-60 K', 0.5, 'bal'], ['clock|r360|Nr', 'クロックミラージュ 3-60 Nr', 0.4, 'sta'], ['golem|r960|H', 'ゴーレムロック 9-60 H', 0.4, 'def'],
-    ['scythe2|r360|B', 'ヘルズサイズV2 3-60 B', 0.35, 'sta'], ['dran2|r360|E', 'ドランソードV2 3-60 E', 0.25, 'atk'], ['warrow2|r960|B', 'ウィザードアローV2 9-60 B', 0.2, 'sta'],
-    ['cx:pegasus:blast:A|r160|E', 'ペガサスブラスト A 1-60 E', 0.65, 'atk'], ['cx:knight:bolt:H|r360|R', 'ナイトボルト H 3-60 R', 0.5, 'atk'],
-    ['cx:valkyrie:B+fortress:W|r160|B', 'ワルキューレフォートレス BW 1-60 B', 0.55, 'def'], ['cx:dran:G+whip:V|r960|H', 'ドランウィップ GV 9-60 H', 0.4, 'sta'],
-    ['cx:emperor:T+rage:K|r360|UN', 'エンペラーレイジ TK 3-60 UN', 0.35, 'def'], ['cx:wizard:arc:W|r160|Nr', 'ウィザードアーク W 1-60 Nr', 0.25, 'sta'],
-  ];
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const pickW = arr => { const t = arr.reduce((a, x) => a + x[1], 0); let r = rnd() * t; for (const x of arr) { r -= x[1]; if (r <= 0) return x[0]; } return arr[0][0]; };
-  const popular = C.map((c, i) => [i, 1 + c[2] * 3]); // 強いカスタムほどよく使われる
-  const mine = ls.get('bey_pid') || 'demo_me';
-  const pids = [mine, ...Array.from({ length: 45 }, (_, i) => 'p' + (1000 + i * 37).toString(36))];
-  const rows = [], now = Date.now();
-  const FIN_BY = { atk: [['over', 4], ['extreme', 3], ['burst', 2], ['spin', 1]], def: [['spin', 3], ['over', 2], ['burst', 2], ['extreme', 1]], sta: [['spin', 6], ['over', 1], ['burst', 1], ['extreme', 1]], bal: [['spin', 3], ['over', 3], ['burst', 2], ['extreme', 2]] };
-  const shot = (side, isAtk) => { const diag = rnd() < (isAtk ? 0.6 : 0.3); const x = (side === 'L' ? -1 : 1) * (60 + rnd() * 130), y = -150 + rnd() * 300; return { side, x: Math.round(x), y: Math.round(y), kind: diag ? '斜め' : '水平', aim: diag ? Math.round(-180 + rnd() * 360) : '', rpm: Math.round(9000 + rnd() * 5000) }; };
-  for (let n = 0; n < 4000; n++) {
-    const pid = rnd() < 0.08 ? mine : pids[1 + Math.floor(rnd() * (pids.length - 1))];
-    const a = C[pickW(popular)], b = C[Math.floor(rnd() * C.length)];
-    const vs = rnd() < 0.85 ? 'cpu' : rnd() < 0.5 ? '2p' : 'online';
-    const s1 = shot(rnd() < 0.7 ? 'L' : 'R', a[3] === 'atk'), s2 = shot(s1.side === 'L' ? 'R' : 'L', b[3] === 'atk');
-    const hits = rnd() < 0.12 ? 0 : 1 + Math.floor(rnd() * 6);
-    // 勝つ確率：強さの差 ＋ シュートの相性（攻撃型は斜めで相手側、持久型は水平が少し有利）
-    let pw = 0.5 + (a[2] - b[2]) * 0.6;
-    const aim1 = s1.kind === '斜め' && typeof s1.aim === 'number' ? Math.cos((s1.aim * Math.PI) / 180) * (s1.side === 'L' ? 1 : -1) : 0;
-    if (a[3] === 'atk') pw += s1.kind === '斜め' ? 0.08 * aim1 : -0.03; else if (a[3] === 'sta') pw += s1.kind === '水平' ? 0.06 : -0.04;
-    if (!hits) pw += a[3] === 'sta' ? 0.15 : -0.15;
-    const win = rnd() < Math.max(0.05, Math.min(0.95, pw)) ? 'p1' : 'p2';
-    const wt = win === 'p1' ? a[3] : b[3];
-    const finish = !hits ? 'spin' : pickW(FIN_BY[wt]);
-    const dash = c => (/\|(E|R|LR|K)$/.test(c[0]) ? Math.floor(rnd() * 3) : rnd() < 0.3 ? 1 : 0);
-    rows.push({ id: n + 1, time: new Date(now - rnd() * 30 * 864e5).toISOString(), pid, sid: 'demo', build: rnd() < 0.3 ? 'personal' : 'beylog', mode: rnd() < 0.85 ? 'versus' : 'tournament', vs, fmt: rnd() < 0.25 ? '3v3' : '1v1', diff: vs === 'cpu' ? 'normal' : '',
-      p1: a[0], p1name: a[1], p2: b[0], p2name: b[1], win, finish,
-      p1side: s1.side, p1x: s1.x, p1y: s1.y, p1shot: s1.kind, p1aim: s1.aim, p1rpm: s1.rpm, p1dash: dash(a),
-      p2side: s2.side, p2x: s2.x, p2y: s2.y, p2shot: s2.kind, p2aim: s2.aim, p2rpm: s2.rpm, p2dash: dash(b),
-      hits, firstHit: hits ? Math.round(10 + rnd() * 40) / 10 : '', sec: Math.round(30 + rnd() * 900) / 10 });
-  }
-  return rows;
-}
-$('demo').onclick = () => {
-  DEMO = !DEMO;
-  $('demo').textContent = DEMO ? '本物のデータに戻す' : '仮のデータで見る';
-  $('demo').classList.toggle('on', DEMO);
-  if (DEMO) { REAL = ROWS; setRows(demoRows(), '仮のデータ・表示の確認用'); $('status').style.color = 'var(--gold)'; }
-  else { $('status').style.color = ''; if (REAL) setRows(REAL, '本物のデータ'); else { ROWS = []; build(); } loadUrl(); }
-};
-let REAL = null;
 
 // ---------- 1ラウンド → 両方のベイから見た記録 ----------
 const num = v => (v === '' || v == null ? null : +v);

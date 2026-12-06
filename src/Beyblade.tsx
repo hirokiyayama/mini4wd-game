@@ -481,6 +481,7 @@ function calcStats(c: Custom, hidden = false) {
       const adj = bit.syn.blades.includes(bl.id) ? bit.syn.good : bit.syn.bad;
       for (const [k, v] of Object.entries(adj ?? {})) st[k as keyof Stats] += v as number;
     }
+    if (bl.id === 'cobalt' && bit.id === 'E') st.burst += 20 - (bit.s.burst ?? 0); // コバルトドラグーン＋Eは強すぎるので、Eのバースト耐性を20として計算（画面の表示は30のまま）
     if (!nr && ra.burstFloor !== undefined) st.burst = Math.max(st.burst, ra.burstFloor);
     if (bl.burstFloor !== undefined) st.burst = Math.max(st.burst, bl.burstFloor);
   }
@@ -3249,7 +3250,7 @@ export function Beyblade() {
                       </div>
                     ))}
                   </div>
-                  <div style={{ fontSize: 11, opacity: 0.85, textAlign: 'center' }}>{myBey.weight}g・高さ{myBey.height}・<span style={{ color: myBey.spinDir === -1 ? '#ffd740' : '#9fb2ff', fontWeight: 700 }}>{myBey.spinDir === -1 ? '左回転' : '右回転'}</span></div>
+                  <div style={{ fontSize: 11, opacity: 0.85, textAlign: 'center' }}>{myBey.weight}g・<span style={{ color: myBey.spinDir === -1 ? '#ffd740' : '#9fb2ff', fontWeight: 700 }}>{myBey.spinDir === -1 ? '左回転' : '右回転'}</span></div>
                   {bladeById(custom.blade).low && ( // 高さを切り替えられるブレード（ヘルズネザー）
                     <div style={{ display: 'flex', gap: 3, width: '100%' }}>
                       {([[false, 'ノーマル'], [true, 'ロー']] as const).map(([k, l]) => (
