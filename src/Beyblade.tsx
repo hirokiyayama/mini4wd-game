@@ -111,6 +111,7 @@ const RATCHETS: PartDef[] = [
   { id: 'r760', name: '7-60', desc: 'ベイを低めにセットするパーツ。分厚く防御性能に優れた連打7枚刃を採用。', s: { atk: 8, def: 14, sta: 8 }, height: 60, weight: 7.2 },
   { id: 'r960', name: '9-60', desc: 'ベイを低めにセットするパーツ。連打に優れた9枚刃を採用。', s: { atk: 13, def: 10, sta: 7 }, hid: { sta: 12, atk: 8 }, height: 60, weight: 6.1 },
   { id: 'r150', bal: 1.07, tier: 2, name: '1-50', desc: 'ベイを低くセットするパーツ。攻撃性能に特化した1枚刃を採用。', s: { atk: 17, def: 9, sta: 4 }, height: 50, weight: 5.6 },
+  { id: 'r450', tier: 2, name: '4-50', desc: 'ベイを低くセットするパーツ。攻撃をいなしやすい4枚刃を採用。', s: { atk: 12, def: 13, sta: 5 }, height: 50, weight: 5.9 },
   { id: 'r870', bal: 1, tier: 4, name: '8-70', desc: 'ベイの高さを中位にセットするパーツ。径が大きく、遠心力強化に優れた8枚刃を採用。', s: { atk: 8, def: 10, sta: 12 }, height: 70, weight: 7.7 },
   { id: 'r965', bal: 0.95, tier: 2, name: '9-65', desc: 'ベイを低めにセットするパーツ。ビットのバースト耐性を一定にする構造によりブレが少ない、シンプルタイプのラチェット。連打に優れた9枚刃を採用。', s: { atk: 13, def: 10, sta: 7 }, height: 65, weight: 4.3, burstFloor: 50 },
 ];
