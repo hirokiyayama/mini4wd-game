@@ -535,7 +535,6 @@ const norm = (v: number, ref: number, k: number) => Math.max(0.3, 1 + k * (v / r
 // ティアごとの強さ（バトルの計算だけ）：ティアが1つ下がるごとに、攻撃・防御・持久・バースト耐性が少しずつ下がる
 const ABSORB_COMBO: Record<string, number> = { 'cobalt+E': 0.07, 'meteor+E': 0.03, 'meteor+L': 0.03 }; // 回転吸収できる組み合わせと、強い当たり1回で奪う相手の回転の割合
 const COBALT_E = 1; // コバルトドラグーン＋Eの強さの微調整
-const COBALT_E_BURST = 0.55; // コバルトドラグーン＋Eのバースト耐性の倍率（持久系には回転吸収でスピン勝ち、アタック系にはバーストされやすい）
 const TIER_POW = [1, 1, 0.92, 0.85, 0.78, 0.72, 0.66];
 const tierPow = (pt: PartDef | undefined) => (pt ? (TIER_POW[pt.tier ?? 1] ?? 0.66) * (pt.bal ?? 1) : 1);
 // パーツのタイプ（アタック/ディフェンス/スタミナ/バランス）。書いていなければ性能から決める
@@ -561,7 +560,7 @@ function buildBey(c: Custom) {
     def: norm(ef.def, 55, 0.45) * tp, // 被スピンダメージの軽減
     decay: (0.85 / norm(ef.sta, 90, 0.6)) * hSta / tp, // 持久が高いほど回転が減りにくい
     mass: (weight / 45) ** 2 * (60 / height), // 重いほど、ラチェットが低いほど、飛ばされにくい
-    burstRes: norm(ef.burst, 55, 0.77) * (absorbE ? 1 : 1 + ((bl.burstMod ?? 1) - 1) * 0.3) * (bl.burstTough ?? 1) * hBurst * (bl.id === 'cobalt' && bit.id === 'E' ? COBALT_E_BURST : 1), // メテオ＋Eは形の補正なし（Eの30どおり約20%）。コバルト＋Eはさらにバーストされやすい // バースト耐性：ビットのバースト値の差をしっかり効かせる（30で約20%・80で約10%）。ティアの倍率は掛けない。ブレードの形状による差は、どのビットでも同じだけ（3割）効く
+    burstRes: norm(ef.burst, 55, 0.77) * (absorbE ? 1 : 1 + ((bl.burstMod ?? 1) - 1) * 0.3) * (bl.burstTough ?? 1) * hBurst, // メテオ＋Eは形の補正なし（Eの30どおり約20%）。コバルト＋EはEを20として約25% // バースト耐性：ビットのバースト値の差をしっかり効かせる（30で約20%・80で約10%）。ティアの倍率は掛けない。ブレードの形状による差は、どのビットでも同じだけ（3割）効く
     dash: bit.dashSpeed ?? 1, // Xダッシュの速さ
     dashCost: bit.dashCost ?? 1, // Xダッシュで失う持久の倍率
     kick: bl.kick ?? 1, // 相手を弾く力の倍率
