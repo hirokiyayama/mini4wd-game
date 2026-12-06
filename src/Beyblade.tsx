@@ -482,7 +482,7 @@ function calcStats(c: Custom, hidden = false) {
       const adj = bit.syn.blades.includes(bl.id) ? bit.syn.good : bit.syn.bad;
       for (const [k, v] of Object.entries(adj ?? {})) st[k as keyof Stats] += v as number;
     }
-    if ((bl.id === 'cobalt' || bl.id === 'meteor') && bit.id === 'E') st.burst += 20 - (bit.s.burst ?? 0); // コバルトドラグーン＋Eは強すぎるので、Eのバースト耐性を20として計算（画面の表示は30のまま）
+    if (bl.id === 'cobalt' && bit.id === 'E') st.burst += 20 - (bit.s.burst ?? 0); // コバルトドラグーン＋Eは強すぎるので、Eのバースト耐性を20として計算（画面の表示は30のまま）
     if (!nr && ra.burstFloor !== undefined) st.burst = Math.max(st.burst, ra.burstFloor);
     if (bl.burstFloor !== undefined) st.burst = Math.max(st.burst, bl.burstFloor);
   }
@@ -533,7 +533,7 @@ const norm = (v: number, ref: number, k: number) => Math.max(0.3, 1 + k * (v / r
 // ティア表：https://docs.google.com/spreadsheets/d/16ubBwJc3xgnxmZ5GcFnMk6HznfX2o6r_wU0Am8o9wRc （ブレード・ラチェット・ビットの3シート。ティア1が一番強い）
 // 各パーツの tier にティアを書き、bal は同じティア同士の勝率がそろうように、たくさんのラウンドを走らせて決めた値
 // ティアごとの強さ（バトルの計算だけ）：ティアが1つ下がるごとに、攻撃・防御・持久・バースト耐性が少しずつ下がる
-const ABSORB_COMBO = ['cobalt+E', 'meteor+E', 'meteor+L']; // 回転吸収できる組み合わせ
+const ABSORB_COMBO: Record<string, number> = { 'cobalt+E': 0.07, 'meteor+E': 0.03, 'meteor+L': 0.07 }; // 回転吸収できる組み合わせと、強い当たり1回で奪う相手の回転の割合
 const COBALT_E = 1; // コバルトドラグーン＋Eの強さの微調整
 const COBALT_E_BURST = 0.55; // コバルトドラグーン＋Eのバースト耐性の倍率（持久系には回転吸収でスピン勝ち、アタック系にはバーストされやすい）
 const TIER_POW = [1, 1, 0.92, 0.85, 0.78, 0.72, 0.66];
@@ -561,14 +561,14 @@ function buildBey(c: Custom) {
     def: norm(ef.def, 55, 0.45) * tp, // 被スピンダメージの軽減
     decay: (0.85 / norm(ef.sta, 90, 0.6)) * hSta / tp, // 持久が高いほど回転が減りにくい
     mass: (weight / 45) ** 2 * (60 / height), // 重いほど、ラチェットが低いほど、飛ばされにくい
-    burstRes: norm(ef.burst, 55, 0.77) * (absorbE ? 1 : 1 + ((bl.burstMod ?? 1) - 1) * 0.3) * (bl.burstTough ?? 1) * hBurst * (absorbE ? COBALT_E_BURST : 1), // コバルト＋E・メテオ＋Eは同じバースト率 // バースト耐性：ビットのバースト値の差をしっかり効かせる（30で約20%・80で約10%）。ティアの倍率は掛けない。ブレードの形状による差は、どのビットでも同じだけ（3割）効く
+    burstRes: norm(ef.burst, 55, 0.77) * (absorbE ? 1 : 1 + ((bl.burstMod ?? 1) - 1) * 0.3) * (bl.burstTough ?? 1) * hBurst * (bl.id === 'cobalt' && bit.id === 'E' ? COBALT_E_BURST : 1), // メテオ＋Eは形の補正なし（Eの30どおり約20%）。コバルト＋Eはさらにバーストされやすい // バースト耐性：ビットのバースト値の差をしっかり効かせる（30で約20%・80で約10%）。ティアの倍率は掛けない。ブレードの形状による差は、どのビットでも同じだけ（3割）効く
     dash: bit.dashSpeed ?? 1, // Xダッシュの速さ
     dashCost: bit.dashCost ?? 1, // Xダッシュで失う持久の倍率
     kick: bl.kick ?? 1, // 相手を弾く力の倍率
     smash: bit.smash ?? 1, // Eビット：Xダッシュ中の打撃力
     dashLimit: bit.dashLimit ?? null,
     spinDir: bl.spinDir ?? 1, // 左回転ブレードは -1
-    absorb: ABSORB_COMBO.includes(bl.id + '+' + bit.id) ? 0.45 + 0.07 / 0.38 : (bl.absorb ?? 0) * (bit.absorbBit ?? 0.25), // コバルト＋E・メテオ＋E・メテオ＋Lは、強い当たりで相手の回転を約7%奪う // 左回転の回転吸収力（Eビットで大きく発揮される）
+    absorb: ABSORB_COMBO[bl.id + '+' + bit.id] !== undefined ? 0.45 + ABSORB_COMBO[bl.id + '+' + bit.id] / 0.38 : (bl.absorb ?? 0) * (bit.absorbBit ?? 0.25), // 回転吸収できる組み合わせは、強い当たりで相手の回転を決まった割合だけ奪う // 左回転の回転吸収力（Eビットで大きく発揮される）
     mobility: bit.mobility ?? 1,
     bid: bl.id, // ブレードの種類（形の計算に使う）
     splitLoss: ['atk', 'bal'].includes(partTypeOf(bit)) ? 0.2 : 0, // バレットグリフォンが分かれるときに失う回転：アタック・バランス系のビットは2割、スタミナ・ディフェンス系は失わない
