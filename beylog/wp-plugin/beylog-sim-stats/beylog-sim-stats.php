@@ -103,22 +103,52 @@ function beysim_get(WP_REST_Request $req) {
     return $res;
 }
 
-// 画像なし版の「対戦分析」用：日付・両者のカスタム・勝敗・決まり手・対戦の種類だけを返す（新しい順に3万ラウンドまで。5分ごとに作り直す）
-function beysim_public(WP_REST_Request $req) {
+// 画像なし版の「対戦分析」用：カスタムごとの勝ち負けの回数だけを返す（匿名ID・シュートなどは返さない）
+// 全期間を反映できるように、貯まった行を少しずつ集計して beysim_agg に足していく（直近30日は日ごと、それより前は月ごと）
+function beysim_agg_update() {
     global $wpdb;
+    $agg = get_option('beysim_agg');
+    if (!is_array($agg)) $agg = ['last' => 0, 'b' => [], 'n' => []];
+    $t = beysim_table();
+    $cut = date('Y-m-d', current_time('timestamp') - 30 * 86400);
+    $fins = ['spin' => 0, 'over' => 1, 'burst' => 2, 'extreme' => 3];
+    for ($loop = 0; $loop < 40; $loop++) { // 1回で最大20万行まで（それ以上は次の回に続ける）
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT id, at, data FROM $t WHERE id > %d ORDER BY id LIMIT 5000", $agg['last']));
+        if (!$rows) break;
+        foreach ($rows as $r) {
+            $agg['last'] = (int) $r->id;
+            $o = json_decode($r->data, true);
+            if (!is_array($o) || empty($o['p1']) || empty($o['p2']) || !isset($fins[$o['finish'] ?? ''])) continue;
+            $day = substr($r->at, 0, 10);
+            $bk = $day >= $cut ? $day : substr($day, 0, 7);
+            $f = $fins[$o['finish']];
+            foreach (['p1', 'p2'] as $p) {
+                $agg['n'][$o[$p]] = $o[$p . 'name'] ?? $o[$p];
+                $k = $bk . "\t" . $o[$p] . "\t" . (($o['win'] ?? '') === $p ? 1 : 0) . "\t" . $f;
+                $agg['b'][$k] = ($agg['b'][$k] ?? 0) + 1;
+            }
+        }
+    }
+    // 30日より前になった日ごとの分は、月ごとにまとめる
+    foreach ($agg['b'] as $k => $c) {
+        $bk = strstr($k, "\t", true);
+        if (strlen($bk) === 10 && $bk < $cut) {
+            unset($agg['b'][$k]);
+            $nk = substr($bk, 0, 7) . substr($k, 10);
+            $agg['b'][$nk] = ($agg['b'][$nk] ?? 0) + $c;
+        }
+    }
+    update_option('beysim_agg', $agg, false);
+    return $agg;
+}
+function beysim_public(WP_REST_Request $req) {
     $out = get_transient('beysim_public');
     if (!is_array($out)) {
-        $t = beysim_table();
-        $names = []; $rows = [];
-        foreach ($wpdb->get_results("SELECT at, data FROM $t ORDER BY id DESC LIMIT 30000") as $r) {
-            $o = json_decode($r->data, true);
-            if (!is_array($o) || empty($o['p1']) || empty($o['p2'])) continue;
-            $names[$o['p1']] = $o['p1name'] ?? $o['p1'];
-            $names[$o['p2']] = $o['p2name'] ?? $o['p2'];
-            $rows[] = [substr($r->at, 0, 10), $o['p1'], $o['p2'], ($o['win'] ?? '') === 'p1' ? 1 : 2, $o['finish'] ?? '', $o['vs'] ?? ''];
-        }
-        $out = ['names' => $names, 'rows' => array_reverse($rows)];
-        set_transient('beysim_public', $out, 300);
+        $agg = beysim_agg_update();
+        $rows = [];
+        foreach ($agg['b'] as $k => $c) { $a = explode("\t", $k); $rows[] = [$a[0], $a[1], (int) $a[2], (int) $a[3], $c]; }
+        $out = ['names' => $agg['n'], 'rows' => $rows];
+        set_transient('beysim_public', $out, 300); // 5分ごとに作り直す
     }
     $res = new WP_REST_Response($out, 200);
     $res->header('Cache-Control', 'public, max-age=60');

@@ -161,8 +161,9 @@ function filtered(days) {
 const minN = () => 20, topN = () => 10; // 最低対戦数は20、表示数は10で固定
 // 少ない対戦数で上に来ないように、勝率の下限（ウィルソン）で並べる
 function wilson(w, n) { if (!n) return 0; const z = 1.64, p = w / n; return (p + z * z / (2 * n) - z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n); }
+const cnt = es => es.reduce((s, e) => s + (e.c || 1), 0); // 対戦数（画像なし版は集計済みなので、1件が何回分かを c に持つ）
 const PTS = { spin: 1, over: 2, burst: 2, extreme: 3 }; // 本物のバトルと同じ点数
-function group(es, kf) { const m = new Map(); for (const e of es) { const k = kf(e); if (k == null) continue; let g = m.get(k); if (!g) m.set(k, g = { key: k, n: 0, w: 0, pe: 0, pc: 0, es: [] }); g.n++; if (e.win) { g.w++; g.pe += PTS[e.finish] || 1; } else g.pc += PTS[e.finish] || 1; g.es.push(e); } return [...m.values()]; }
+function group(es, kf) { const m = new Map(); for (const e of es) { const k = kf(e); if (k == null) continue; let g = m.get(k); if (!g) m.set(k, g = { key: k, n: 0, w: 0, pe: 0, pc: 0, es: [] }); const c = e.c || 1; g.n += c; if (e.win) { g.w += c; g.pe += c * (PTS[e.finish] || 1); } else g.pc += c * (PTS[e.finish] || 1); g.es.push(e); } return [...m.values()]; }
 // ランキングの物差し（どれも対戦数が少ないものが上に来すぎないように、下限（ウィルソン）で並べる）
 const M = {
   win:  { label: '勝率', bad: false, v: g => g.w / g.n },
@@ -212,19 +213,19 @@ const PAGES = {
     const popular = new Set([...gs].sort((a, b) => b.n - a.n).slice(0, 10).map(g => g.key));
     const list = gs.filter(g => g.n >= minN() && !popular.has(g.key) && g.w / g.n >= 0.55).sort(byRate('win')).slice(0, 5);
     return \`<div class="card"><h2>今週の注目の組み合わせ</h2><div class="note">あまり使われていないのに、よく勝っているカスタムです（過去7日）</div>\${list.length
-      ? table(['#', 'カスタム', '勝率', '使用率'], list.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, 'win'), mcell(g, 'use', es.length)]))
+      ? table(['#', 'カスタム', '勝率', '使用率'], list.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, 'win'), mcell(g, 'use', cnt(es))]))
       : '<div class="empty">今週はまだ見つかっていません。データが集まると出てきます。</div>'}
     <div class="note" style="margin-top:10px;line-height:1.7">※使用率の上位10に入っていないカスタムのうち、過去7日で20戦以上して勝率55%以上のものを、勝率の高い順に5つまで出しています</div></div>\`;
   },
   'ランキング': () => {
     const es = filtered(), gs = group(es, e => e.key), m = SEL.rk || 'win';
     const list = m === 'use' ? [...gs].sort((a, b) => b.n - a.n) : gs.filter(g => g.n >= minN()).sort(byRate(m));
-    return \`<div class="card"><h2>\${M[m].label} TOP\${topN()}</h2>\${mBtns('rk', ['win', 'pt', 'use'], m)}\${table(['#', 'カスタム', M[m].label], list.slice(0, topN()).map((g, i) => [i + 1, esc(NAMES[g.key]), mcell(g, m, es.length)]))}\${RK_NOTE}</div></div>\`;
+    return \`<div class="card"><h2>\${M[m].label} TOP\${topN()}</h2>\${mBtns('rk', ['win', 'pt', 'use'], m)}\${table(['#', 'カスタム', M[m].label], list.slice(0, topN()).map((g, i) => [i + 1, esc(NAMES[g.key]), mcell(g, m, cnt(es))]))}\${RK_NOTE}</div></div>\`;
   },
   'フィニッシュ別': () => {
     const es = filtered(), f = SEL.fin || 'spin';
     // そのフィニッシュで勝った割合（そのカスタムの全対戦のうち）が高い順
-    const gs = group(es, e => e.key).filter(g => g.n >= minN()).map(g => ({ ...g, fw: g.es.filter(e => e.win && e.finish === f).length }))
+    const gs = group(es, e => e.key).filter(g => g.n >= minN()).map(g => ({ ...g, fw: cnt(g.es.filter(e => e.win && e.finish === f)) }))
       .sort((a, b) => b.fw / b.n - a.fw / a.n || b.n - a.n).slice(0, topN());
     return \`<div class="card"><h2>フィニッシュ別 TOP\${topN()}</h2>
     <div class="tabs" style="margin:0 0 10px">\${FINS.map(k => \`<button class="\${k === f ? 'on' : ''}" data-fin="\${k}">\${FIN[k]}フィニッシュ</button>\`).join('')}</div>
@@ -324,14 +325,16 @@ try { const P = window.parent !== window ? window.parent : null; if (P && P.__BE
 async function loadPublic() {
   try {
     const j = await (await fetch(PUB, { cache: 'no-store' })).json();
-    const N = j.names || {};
-    setRows((j.rows || []).map(([d, p1, p2, w, f, vs]) => ({ time: d, p1, p2, p1name: N[p1] || p1, p2name: N[p2] || p2, win: w === 1 ? 'p1' : 'p2', finish: f, vs })), '');
+    // [日付（直近30日）か月（それより前）, カスタム, 勝ち=1, 決まり手, 回数]
+    NAMES = j.names || {}; ROWS = j.rows || [];
+    E = ROWS.map(([b, key, w, f, c]) => ({ t: new Date(b.length === 7 ? b + '-01' : b), key, name: NAMES[key] || key, win: w === 1, finish: FINS[f], c, human: true }));
+    $('status').textContent = ''; render();
   } catch { if (!ROWS.length) { $('tabs').innerHTML = ''; $('view').innerHTML = '<div class="card"><h2>データを読み込めませんでした</h2><div class="note">時間をおいて、もう一度開いてください。</div></div>'; } }
 }
 try { const P = window.parent !== window ? window.parent : null; if (P && P.__BEY_AN_KEY !== undefined) AUTO = { url: P.__BEY_LOG_URL || '', key: P.__BEY_AN_KEY || '' }; } catch {}
 render();
 if (PUB) {
-  $('srcBtn').style.display = 'none';
+  $('srcBtn').style.display = 'none'; $('period').querySelector('option[value="c"]').remove(); // 古い分は月ごとの集計なので、日付の指定はなし
   $('view').innerHTML = '<div class="card"><div class="note">読み込み中…</div></div>'; $('tabs').innerHTML = '';
   loadPublic(); setInterval(() => { if (!document.hidden) loadPublic(); }, 300000);
 } else if (AUTO) {
