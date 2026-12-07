@@ -81,8 +81,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 
   <div class="bar">
     <label>期間</label>
-    <select id="period"><option value="7">過去7日</option><option value="30">過去30日</option><option value="0" selected>全期間</option><option value="c">指定</option></select>
-    <input type="date" id="from" style="display:none"><input type="date" id="to" style="display:none">
+    <select id="period"><option value="7">過去7日</option><option value="30">過去30日</option><option value="0" selected>全期間</option></select>
   </div>
 
   <div class="tabs" id="tabs"></div>
@@ -144,7 +143,7 @@ function build() {
   }
   const pids = {}; for (const r of ROWS) pids[r.pid] = (pids[r.pid] || 0) + 1;
   NAMES = {}; for (const e of E) NAMES[e.key] = e.name;
-  render();
+  fillMonths(); render();
 }
 let NAMES = {};
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -153,7 +152,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 function filtered(days) {
   const per = days ?? $('period').value, cpu = true; // CPUのベイも数える（データを増やすため）
   let from = 0, to = Infinity;
-  if (per === 'c') { if ($('from').value) from = new Date($('from').value).getTime(); if ($('to').value) to = new Date($('to').value).getTime() + 864e5; }
+  if (String(per).startsWith('m:')) { const [y, m] = per.slice(2).split('-').map(Number); from = new Date(y, m - 1, 1).getTime(); to = new Date(y, m, 1).getTime(); } // 月ごと（例：2026年11月）
   else if (+per) from = Date.now() - +per * 864e5;
   const bd = '';
   return E.filter(e => e.t >= from && e.t < to && (!bd || e.build === bd) && (e.human || cpu));
@@ -317,7 +316,13 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { const s = e.target.dataset?.s; if (s) { SEL[s] = e.target.value; render(); } });
 document.addEventListener('input', e => { const f = e.target.dataset?.f; if (f) { FILTER[f] = e.target.value; const pos = e.target.selectionStart; render(); const n = document.querySelector(\`[data-f="\${f}"]\`); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
-for (const id of ['period', 'from', 'to']) $(id).addEventListener('change', () => { const c = $('period').value === 'c'; $('from').style.display = $('to').style.display = c ? '' : 'none'; render(); });
+$('period').addEventListener('change', () => render());
+// 期間の選択肢に、データがある月を新しい順に足す（「2026年11月」など）
+function fillMonths() {
+  const sel = $('period'), cur = sel.value, ms = [...new Set(E.map(e => \`\${e.t.getFullYear()}-\${String(e.t.getMonth() + 1).padStart(2, '0')}\`))].sort().reverse();
+  sel.innerHTML = '<option value="7">過去7日</option><option value="30">過去30日</option><option value="0">全期間</option>' + ms.map(m => \`<option value="m:\${m}">\${m.slice(0, 4)}年\${+m.slice(5)}月</option>\`).join('');
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : '0';
+}
 // シミュレーター（個人用の版）の中で開いたときは、送り先とパスワードが分かるので、自動で読み込む（開いている間は1分ごとに更新）
 let AUTO = null, PUB = '';
 try { const P = window.parent !== window ? window.parent : null; if (P && P.__BEY_AN_PUBLIC) PUB = P.__BEY_AN_PUBLIC; } catch {}
@@ -328,13 +333,13 @@ async function loadPublic() {
     // [日付（直近30日）か月（それより前）, カスタム, 勝ち=1, 決まり手, 回数]
     NAMES = j.names || {}; ROWS = j.rows || [];
     E = ROWS.map(([b, key, w, f, c]) => ({ t: new Date(b.length === 7 ? b + '-01' : b), key, name: NAMES[key] || key, win: w === 1, finish: FINS[f], c, human: true }));
-    $('status').textContent = ''; render();
+    $('status').textContent = ''; fillMonths(); render();
   } catch { if (!ROWS.length) { $('tabs').innerHTML = ''; $('view').innerHTML = '<div class="card"><h2>データを読み込めませんでした</h2><div class="note">時間をおいて、もう一度開いてください。</div></div>'; } }
 }
 try { const P = window.parent !== window ? window.parent : null; if (P && P.__BEY_AN_KEY !== undefined) AUTO = { url: P.__BEY_LOG_URL || '', key: P.__BEY_AN_KEY || '' }; } catch {}
 render();
 if (PUB) {
-  $('srcBtn').style.display = 'none'; $('period').querySelector('option[value="c"]').remove(); // 古い分は月ごとの集計なので、日付の指定はなし
+  $('srcBtn').style.display = 'none';
   $('view').innerHTML = '<div class="card"><div class="note">読み込み中…</div></div>'; $('tabs').innerHTML = '';
   loadPublic(); setInterval(() => { if (!document.hidden) loadPublic(); }, 300000);
 } else if (AUTO) {
