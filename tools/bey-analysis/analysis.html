@@ -129,6 +129,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 function filtered(days) {
   const per = days ?? PERIOD, cpu = true; // CPUのベイも数える（データを増やすため）
   let from = 0, to = Infinity;
+  if (per === 'w') [from, to] = weekWin(); // 今週の〜（金曜18時区切りの1週間）
   if (String(per).startsWith('m:')) { const [y, m] = per.slice(2).split('-').map(Number); from = new Date(y, m - 1, 1).getTime(); to = new Date(y, m, 1).getTime(); } // 月ごと（例：2026年11月）
   else if (+per) from = Date.now() - +per * 864e5;
   const bd = '';
@@ -175,26 +176,36 @@ function customSelect(id, es, label, kf = e => e.key) {
   return `<label class="note">${label}</label> <input placeholder="名前で絞り込み" data-f="${id}" style="width:160px" value="${esc(FILTER[id] || '')}"> <select data-s="${id}">${gs.filter(g => !FILTER[id] || (NAMES[g.key] || '').includes(FILTER[id])).map(g => `<option value="${esc(g.key)}"${g.key === keep ? ' selected' : ''}>${esc(NAMES[g.key])}（${g.n}回）</option>`).join('')}</select>`;
 }
 const SEL = {}, FILTER = {};
-// 期間（ランキング・フィニッシュ別の中で選ぶ。「今週の〜」はいつも過去7日）
+// 期間（ランキング・フィニッシュ別の中で選ぶ。「今週の〜」は毎週金曜18時に更新する1週間）
 let PERIOD = '0', MONTHS = [];
+// 「今週の〜」の集計期間：直前の金曜18時（日本時間）までの1週間。毎週金曜18時に入れ替わる
+const JST = 9 * 3600e3;
+function weekWin() {
+  const now = Date.now(), j = new Date(now + JST);
+  let end = Date.UTC(j.getUTCFullYear(), j.getUTCMonth(), j.getUTCDate(), 18) - JST - ((j.getUTCDay() - 5 + 7) % 7) * 864e5;
+  if (end > now) end -= 7 * 864e5;
+  return [end - 7 * 864e5, end];
+}
+const jstTxt = ms => { const d = new Date(ms + JST); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} 18時`; };
+const weekNote = () => { const [a, b] = weekWin(); return `<div class="note">毎週金曜日18時に更新（${jstTxt(a)}〜${jstTxt(b)}の対戦）</div>`; };
 const periodBar = () => `<div class="bar" style="margin:0 0 10px"><label>期間</label><select id="period">${[['7', '過去7日'], ['30', '過去30日'], ['0', '全期間'], ...MONTHS.map(m => ['m:' + m, `${m.slice(0, 4)}年${+m.slice(5)}月`])].map(([v, t]) => `<option value="${v}"${v === PERIOD ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
 
 // ---------- 各ページ ----------
 const PAGES = {
   '今週の最強カスタム': () => {
-    const es = filtered('7'), m = SEL.wk || 'win';
+    const es = filtered('w'), m = SEL.wk || 'win';
     const gs = group(es, e => e.key).filter(g => g.n >= minN()).sort(byRate(m)).slice(0, 10);
-    return `<div class="card"><h2>今週の最強カスタム TOP10</h2>${mBtns('wk', ['win', 'pt'], m)}${table(['#', 'カスタム', M[m].label], gs.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, m)]))}${PT_NOTE}</div>`;
+    return `<div class="card"><h2>今週の最強カスタム TOP10</h2>${weekNote()}${mBtns('wk', ['win', 'pt'], m)}${table(['#', 'カスタム', M[m].label], gs.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, m)]))}${PT_NOTE}</div>`;
   },
   '今週の注目の組み合わせ': () => {
     // 使われている数は少ない（使用率の上位10に入っていない）のに、よく勝っているカスタム（穴場）
-    const es = filtered('7'), gs = group(es, e => e.key);
+    const es = filtered('w'), gs = group(es, e => e.key);
     const popular = new Set([...gs].sort((a, b) => b.n - a.n).slice(0, 10).map(g => g.key));
     const list = gs.filter(g => g.n >= minN() && !popular.has(g.key) && g.w / g.n >= 0.55).sort(byRate('win')).slice(0, 5);
-    return `<div class="card"><h2>今週の注目の組み合わせ</h2><div class="note">あまり使われていないのに、よく勝っているカスタムです（過去7日）</div>${list.length
+    return `<div class="card"><h2>今週の注目の組み合わせ</h2>${weekNote()}<div class="note">あまり使われていないのに、よく勝っているカスタムです</div>${list.length
       ? table(['#', 'カスタム', '勝率', '使用率'], list.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, 'win'), mcell(g, 'use', cnt(es))]))
       : '<div class="empty">今週はまだ見つかっていません。データが集まると出てきます。</div>'}
-    <div class="note" style="margin-top:10px;line-height:1.7">※使用率の上位10に入っていないカスタムのうち、過去7日で20戦以上して勝率55%以上のものを、勝率の高い順に5つまで出しています</div></div>`;
+    <div class="note" style="margin-top:10px;line-height:1.7">※使用率の上位10に入っていないカスタムのうち、この1週間で20戦以上して勝率55%以上のものを、勝率の高い順に5つまで出しています</div></div>`;
   },
   'ランキング': () => {
     const es = filtered(), gs = group(es, e => e.key), m = SEL.rk || 'win';
@@ -309,9 +320,9 @@ try { const P = window.parent !== window ? window.parent : null; if (P && P.__BE
 async function loadPublic() {
   try {
     const j = await (await fetch(PUB, { cache: 'no-store' })).json();
-    // [日付（直近30日）か月（それより前）, カスタム, 勝ち=1, 決まり手, 回数]
+    // [日付（直近30日。18時区切り）か月（それより前）, カスタム, 勝ち=1, 決まり手, 回数]
     NAMES = j.names || {}; ROWS = j.rows || [];
-    E = ROWS.map(([b, key, w, f, c]) => ({ t: new Date(b.length === 7 ? b + '-01' : b), key, name: NAMES[key] || key, win: w === 1, finish: FINS[f], c, human: true }));
+    E = ROWS.map(([b, key, w, f, c]) => ({ t: b.length === 7 ? new Date(b + '-01') : new Date(Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10), 18) - JST) /* 日ごとの分は「その日の18時〜次の日の18時」 */, key, name: NAMES[key] || key, win: w === 1, finish: FINS[f], c, human: true }));
     $('status').textContent = ''; fillMonths(); render();
   } catch { if (!ROWS.length) { $('tabs').innerHTML = ''; $('view').innerHTML = '<div class="card"><h2>データを読み込めませんでした</h2><div class="note">時間をおいて、もう一度開いてください。</div></div>'; } }
 }

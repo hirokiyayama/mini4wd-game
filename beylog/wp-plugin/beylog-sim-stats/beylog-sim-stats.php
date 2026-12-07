@@ -104,11 +104,12 @@ function beysim_get(WP_REST_Request $req) {
 }
 
 // 画像なし版の「対戦分析」用：カスタムごとの勝ち負けの回数だけを返す（匿名ID・シュートなどは返さない）
-// 全期間を反映できるように、貯まった行を少しずつ集計して beysim_agg に足していく（直近30日は日ごと、それより前は月ごと）
+// 全期間を反映できるように、貯まった行を少しずつ集計して beysim_agg に足していく（直近30日は日ごと（18時区切り）、それより前は月ごと）
 function beysim_agg_update() {
     global $wpdb;
     $agg = get_option('beysim_agg');
-    if (!is_array($agg)) $agg = ['last' => 0, 'b' => [], 'n' => []];
+    if (!is_array($agg) || ($agg['v'] ?? 0) !== 2) // v2：日ごとの区切りを18時に変えたので、前の集計は作り直す
+        $agg = ['v' => 2, 'last' => 0, 'b' => [], 'n' => []];
     $t = beysim_table();
     $cut = date('Y-m-d', current_time('timestamp') - 30 * 86400);
     $fins = ['spin' => 0, 'over' => 1, 'burst' => 2, 'extreme' => 3];
@@ -119,7 +120,7 @@ function beysim_agg_update() {
             $agg['last'] = (int) $r->id;
             $o = json_decode($r->data, true);
             if (!is_array($o) || empty($o['p1']) || empty($o['p2']) || !isset($fins[$o['finish'] ?? ''])) continue;
-            $day = substr($r->at, 0, 10);
+            $day = date('Y-m-d', strtotime($r->at) - 18 * 3600); // 「今週の〜」を金曜18時で区切るため、日ごとの集計は18時〜次の日の18時
             $bk = $day >= $cut ? $day : substr($day, 0, 7);
             $f = $fins[$o['finish']];
             foreach (['p1', 'p2'] as $p) {
