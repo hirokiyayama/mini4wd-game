@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: ベイろぐ シミュレーター 対戦データ
- * Description: ベイブレードX シミュレーター（非公式）の対戦結果を1ラウンドずつ貯めて、画像あり版の「対戦分析」に返します。
- * Version: 2.0.0
+ * Description: ベイブレードX シミュレーター（非公式）の対戦結果を1ラウンドずつ貯めて、画像あり版の「対戦分析」に返します。画像なし版には、匿名IDなどを除いた集計用のデータだけを返します。
+ * Version: 2.1.0
  * Requires PHP: 7.4
  */
 
@@ -34,6 +34,10 @@ add_action('rest_api_init', function () {
     register_rest_route('beylog-sim/v1', '/log', [
         ['methods' => 'POST', 'callback' => 'beysim_post', 'permission_callback' => '__return_true'],
         ['methods' => 'GET', 'callback' => 'beysim_get', 'permission_callback' => '__return_true'],
+    ]);
+    // 画像なし版の「対戦分析」用：パスワードなしで読める（匿名ID・シュートなどは返さない）
+    register_rest_route('beylog-sim/v1', '/public', [
+        ['methods' => 'GET', 'callback' => 'beysim_public', 'permission_callback' => '__return_true'],
     ]);
 });
 // シミュレーターは別の場所（自分のPCのファイルなど）から開くこともあるので、どこからでも呼べるようにする
@@ -96,5 +100,27 @@ function beysim_get(WP_REST_Request $req) {
     }
     $res = new WP_REST_Response(['rows' => $rows], 200);
     $res->header('Cache-Control', 'no-store');
+    return $res;
+}
+
+// 画像なし版の「対戦分析」用：日付・両者のカスタム・勝敗・決まり手・対戦の種類だけを返す（新しい順に3万ラウンドまで。5分ごとに作り直す）
+function beysim_public(WP_REST_Request $req) {
+    global $wpdb;
+    $out = get_transient('beysim_public');
+    if (!is_array($out)) {
+        $t = beysim_table();
+        $names = []; $rows = [];
+        foreach ($wpdb->get_results("SELECT at, data FROM $t ORDER BY id DESC LIMIT 30000") as $r) {
+            $o = json_decode($r->data, true);
+            if (!is_array($o) || empty($o['p1']) || empty($o['p2'])) continue;
+            $names[$o['p1']] = $o['p1name'] ?? $o['p1'];
+            $names[$o['p2']] = $o['p2name'] ?? $o['p2'];
+            $rows[] = [substr($r->at, 0, 10), $o['p1'], $o['p2'], ($o['win'] ?? '') === 'p1' ? 1 : 2, $o['finish'] ?? '', $o['vs'] ?? ''];
+        }
+        $out = ['names' => $names, 'rows' => array_reverse($rows)];
+        set_transient('beysim_public', $out, 300);
+    }
+    $res = new WP_REST_Response($out, 200);
+    $res->header('Cache-Control', 'public, max-age=60');
     return $res;
 }

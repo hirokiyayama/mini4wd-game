@@ -87,7 +87,7 @@ function parseCSV(t) {
   const head = out.shift() || [];
   return out.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
-function setRows(rows, from) { ROWS = rows; const nb = b => rows.filter(r => r.build === b).length; $('status').textContent = `${rows.length}ラウンド（画像なし ${nb('beylog')}・画像あり ${nb('personal')}／${from}）`; build(); }
+function setRows(rows, from) { ROWS = rows; if (PUB) { $('status').textContent = ''; build(); return; } const nb = b => rows.filter(r => r.build === b).length; $('status').textContent = `${rows.length}ラウンド（画像なし ${nb('beylog')}・画像あり ${nb('personal')}／${from}）`; build(); }
 async function loadUrl(quiet) {
   const url = $('url').value.trim(), key = $('key').value.trim();
   if (!url) { $('src').classList.add('show'); return; }
@@ -146,16 +146,14 @@ function group(es, kf) { const m = new Map(); for (const e of es) { const k = kf
 // ランキングの物差し（どれも対戦数が少ないものが上に来すぎないように、下限（ウィルソン）で並べる）
 const M = {
   win:  { label: '勝率', bad: false, v: g => g.w / g.n },
-  lose: { label: '負率', bad: true, v: g => (g.n - g.w) / g.n },
   pt:   { label: 'ポイント率', bad: false, v: g => g.pe / Math.max(1, g.pe + g.pc) },
-  ptc:  { label: '取られたポイント率', bad: true, v: g => g.pc / Math.max(1, g.pe + g.pc) },
   use:  { label: '使用率', bad: false, v: (g, tot) => g.n / Math.max(1, tot) },
 };
 const byRate = m => (a, b) => M[m].v(b) - M[m].v(a) || b.n - a.n; // 表に出している率の高い順（同じ率なら対戦数が多い順）。20戦未満は最初から出さない
 const mcell = (g, m, tot) => { const v = Math.round(M[m].v(g, tot) * 1000) / 10, s = m === 'use' ? v.toFixed(1) : Math.round(v); return `<div class="rate${M[m].bad ? ' bad' : ''}"><i style="width:${Math.max(2, m === 'use' ? v * 4 : v)}px"></i><b>${s}%</b></div>`; };
 const mBtns = (attr, keys, cur) => `<div class="tabs" style="margin:0 0 10px">${keys.map(k => `<button class="${k === cur ? 'on' : ''}" data-${attr}="${k}">${M[k].label}</button>`).join('')}</div>`;
 const PT_NOTE = `<div class="note" style="margin-top:10px;line-height:1.7">※ポイント率＝取ったポイント ÷（取ったポイント＋取られたポイント）</div>`;
-const RK_NOTE = `<div class="note" style="margin-top:10px;line-height:1.7">※ポイント率＝取ったポイント ÷（取ったポイント＋取られたポイント）<br>※取られたポイント率＝取られたポイント ÷（取ったポイント＋取られたポイント）<br>※使用率＝そのカスタムが使われた回数 ÷ 全カスタムが使われた回数`;
+const RK_NOTE = `<div class="note" style="margin-top:10px;line-height:1.7">※ポイント率＝取ったポイント ÷（取ったポイント＋取られたポイント）<br>※使用率＝そのカスタムが使われた回数 ÷ 全カスタムが使われた回数`;
 const pct = (w, n) => (n ? Math.round((100 * w) / n) : 0);
 const rateCell = (w, n, bad) => `<div class="rate${bad ? ' bad' : ''}"><i style="width:${Math.max(2, pct(w, n))}px"></i><b>${pct(w, n)}%</b></div>`;
 
@@ -188,10 +186,20 @@ const PAGES = {
     const gs = group(es, e => e.key).filter(g => g.n >= minN()).sort(byRate(m)).slice(0, 10);
     return `<div class="card"><h2>今週の最強カスタム TOP10</h2>${mBtns('wk', ['win', 'pt'], m)}${table(['#', 'カスタム', M[m].label], gs.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, m)]))}${PT_NOTE}</div>`;
   },
+  '今週の注目の組み合わせ': () => {
+    // 使われている数は少ない（使用率の上位10に入っていない）のに、よく勝っているカスタム（穴場）
+    const es = filtered('7'), gs = group(es, e => e.key);
+    const popular = new Set([...gs].sort((a, b) => b.n - a.n).slice(0, 10).map(g => g.key));
+    const list = gs.filter(g => g.n >= minN() && !popular.has(g.key) && g.w / g.n >= 0.55).sort(byRate('win')).slice(0, 5);
+    return `<div class="card"><h2>今週の注目の組み合わせ</h2><div class="note">あまり使われていないのに、よく勝っているカスタムです（過去7日）</div>${list.length
+      ? table(['#', 'カスタム', '勝率', '使用率'], list.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, 'win'), mcell(g, 'use', es.length)]))
+      : '<div class="empty">今週はまだ見つかっていません。データが集まると出てきます。</div>'}
+    <div class="note" style="margin-top:10px;line-height:1.7">※使用率の上位10に入っていないカスタムのうち、過去7日で20戦以上して勝率55%以上のものを、勝率の高い順に5つまで出しています</div></div>`;
+  },
   'ランキング': () => {
     const es = filtered(), gs = group(es, e => e.key), m = SEL.rk || 'win';
     const list = m === 'use' ? [...gs].sort((a, b) => b.n - a.n) : gs.filter(g => g.n >= minN()).sort(byRate(m));
-    return `<div class="card"><h2>${M[m].label} TOP${topN()}</h2>${mBtns('rk', ['win', 'lose', 'pt', 'ptc', 'use'], m)}${table(['#', 'カスタム', M[m].label], list.slice(0, topN()).map((g, i) => [i + 1, esc(NAMES[g.key]), mcell(g, m, es.length)]))}${RK_NOTE}</div></div>`;
+    return `<div class="card"><h2>${M[m].label} TOP${topN()}</h2>${mBtns('rk', ['win', 'pt', 'use'], m)}${table(['#', 'カスタム', M[m].label], list.slice(0, topN()).map((g, i) => [i + 1, esc(NAMES[g.key]), mcell(g, m, es.length)]))}${RK_NOTE}</div></div>`;
   },
   'フィニッシュ別': () => {
     const es = filtered(), f = SEL.fin || 'spin';
@@ -274,7 +282,7 @@ let TAB = ls.get('bey_an_tab') || '今週の最強カスタム';
 if (!PAGES[TAB]) TAB = '今週の最強カスタム';
 function render() {
   $('tabs').innerHTML = Object.keys(PAGES).map(k => `<button class="${k === TAB ? 'on' : ''}" data-tab="${k}">${k}</button>`).join('');
-  $('view').innerHTML = E.length ? PAGES[TAB]() : '<div class="card"><h2>データがありません</h2><div class="note">まだ対戦データがありません。ベイろぐにプラグインを入れると、遊んだ結果がここに出ます。</div></div>';
+  $('view').innerHTML = E.length ? PAGES[TAB]() : (PUB ? '<div class="card"><h2>データがありません</h2><div class="note">まだ対戦データが集まっていません。</div></div>' : '<div class="card"><h2>データがありません</h2><div class="note">まだ対戦データがありません。ベイろぐにプラグインを入れると、遊んだ結果がここに出ます。</div></div>');
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) { TAB = t.dataset.tab; ls.set('bey_an_tab', TAB); PICK = null; render(); return; }
@@ -290,10 +298,23 @@ document.addEventListener('change', e => { const s = e.target.dataset?.s; if (s)
 document.addEventListener('input', e => { const f = e.target.dataset?.f; if (f) { FILTER[f] = e.target.value; const pos = e.target.selectionStart; render(); const n = document.querySelector(`[data-f="${f}"]`); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
 for (const id of ['period', 'from', 'to']) $(id).addEventListener('change', () => { const c = $('period').value === 'c'; $('from').style.display = $('to').style.display = c ? '' : 'none'; render(); });
 // シミュレーター（個人用の版）の中で開いたときは、送り先とパスワードが分かるので、自動で読み込む（開いている間は1分ごとに更新）
-let AUTO = null;
+let AUTO = null, PUB = '';
+try { const P = window.parent !== window ? window.parent : null; if (P && P.__BEY_AN_PUBLIC) PUB = P.__BEY_AN_PUBLIC; } catch {}
+// 画像なし版：だれでも読める集計用のデータ（匿名IDやシュートの記録は入っていない）を読む
+async function loadPublic() {
+  try {
+    const j = await (await fetch(PUB, { cache: 'no-store' })).json();
+    const N = j.names || {};
+    setRows((j.rows || []).map(([d, p1, p2, w, f, vs]) => ({ time: d, p1, p2, p1name: N[p1] || p1, p2name: N[p2] || p2, win: w === 1 ? 'p1' : 'p2', finish: f, vs })), '');
+  } catch { if (!ROWS.length) { $('tabs').innerHTML = ''; $('view').innerHTML = '<div class="card"><h2>データを読み込めませんでした</h2><div class="note">時間をおいて、もう一度開いてください。</div></div>'; } }
+}
 try { const P = window.parent !== window ? window.parent : null; if (P && P.__BEY_AN_KEY !== undefined) AUTO = { url: P.__BEY_LOG_URL || '', key: P.__BEY_AN_KEY || '' }; } catch {}
 render();
-if (AUTO) {
+if (PUB) {
+  $('srcBtn').style.display = 'none';
+  $('view').innerHTML = '<div class="card"><div class="note">読み込み中…</div></div>'; $('tabs').innerHTML = '';
+  loadPublic(); setInterval(() => { if (!document.hidden) loadPublic(); }, 300000);
+} else if (AUTO) {
   $('srcBtn').style.display = 'none';
   if (AUTO.url && AUTO.key) { $('url').value = AUTO.url; $('key').value = AUTO.key; loadUrl(); setInterval(() => { if (!document.hidden) loadUrl(true); }, 60000); }
   else { $('status').textContent = ''; $('view').innerHTML = '<div class="card"><h2>記録の準備中です</h2><div class="note">記録の送り先がまだ設定されていません。設定されると、ここに自動でデータが出ます。</div></div>'; $('tabs').innerHTML = ''; }

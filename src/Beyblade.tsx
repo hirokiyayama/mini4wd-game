@@ -514,7 +514,7 @@ function playerId(): string { // ブラウザごとの匿名ID（ログインの
 }
 const SESSION_ID = Math.random().toString(36).slice(2, 10);
 const BUILD = (window as unknown as { __BEY_IMGS?: unknown }).__BEY_IMGS ? 'personal' : 'beylog'; // どちらの版で遊んだか
-const ANALYSIS_HTML = (window as unknown as { __BEY_ANALYSIS?: string }).__BEY_ANALYSIS; // 個人用の版だけ：対戦分析の画面
+const ANALYSIS_HTML = (window as unknown as { __BEY_ANALYSIS?: string }).__BEY_ANALYSIS; // 対戦分析の画面（個人用：全データ／画像なし：集計用のデータ）
 const customKey = (c: Custom) => [c.blade, noRat(c) ? '' : c.ratchet, c.bit].join('|') + (c.low ? '|low' : '') + (c.opAtk && pick(BITS, c.bit).op ? '|opA' : ''); // ラチェット一体型はラチェットなし
 // 個人用の版の対戦分析：カスタマイズ画面と同じパーツの一覧を渡す（カスタム比較で使う）
 if (ANALYSIS_HTML) playerId(); // 対戦分析の「自分」が分かるように、この端末のIDを先に作っておく
