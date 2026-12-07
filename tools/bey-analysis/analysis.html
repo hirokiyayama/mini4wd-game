@@ -34,6 +34,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:12px;margin:2px 4px 2px 0}
 .empty{color:var(--sub);padding:10px 0}
 .wrap{overflow-x:auto}
+td:nth-child(2){min-width:9em} /* カスタム名：せまい画面でも1文字ずつの縦並びにならないように */
+@media (max-width:560px){.rate{min-width:0}.rate i{display:none}th,td{padding:6px 4px}}
 #src{display:none}
 .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
 .slot{text-align:left;font-weight:700;line-height:1.3;padding:6px 8px;min-height:48px}
@@ -57,11 +59,6 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <div class="bar"><input id="url" placeholder="https://beylog.com/wp-json/beylog-sim/v1/log" style="flex:1;min-width:260px"><input id="key" placeholder="パスワード" style="width:160px"><button class="pri" id="load">読み込む</button></div>
     <div class="note">または、CSV／JSONのファイルを選ぶ：</div>
     <input type="file" id="file" accept=".csv,.json,.jsonl,text/csv,application/json">
-  </div>
-
-  <div class="bar">
-    <label>期間</label>
-    <select id="period"><option value="7">過去7日</option><option value="30">過去30日</option><option value="0" selected>全期間</option></select>
   </div>
 
   <div class="tabs" id="tabs"></div>
@@ -130,7 +127,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 // ---------- 絞り込み ----------
 function filtered(days) {
-  const per = days ?? $('period').value, cpu = true; // CPUのベイも数える（データを増やすため）
+  const per = days ?? PERIOD, cpu = true; // CPUのベイも数える（データを増やすため）
   let from = 0, to = Infinity;
   if (String(per).startsWith('m:')) { const [y, m] = per.slice(2).split('-').map(Number); from = new Date(y, m - 1, 1).getTime(); to = new Date(y, m, 1).getTime(); } // 月ごと（例：2026年11月）
   else if (+per) from = Date.now() - +per * 864e5;
@@ -178,6 +175,9 @@ function customSelect(id, es, label, kf = e => e.key) {
   return `<label class="note">${label}</label> <input placeholder="名前で絞り込み" data-f="${id}" style="width:160px" value="${esc(FILTER[id] || '')}"> <select data-s="${id}">${gs.filter(g => !FILTER[id] || (NAMES[g.key] || '').includes(FILTER[id])).map(g => `<option value="${esc(g.key)}"${g.key === keep ? ' selected' : ''}>${esc(NAMES[g.key])}（${g.n}回）</option>`).join('')}</select>`;
 }
 const SEL = {}, FILTER = {};
+// 期間（ランキング・フィニッシュ別の中で選ぶ。「今週の〜」はいつも過去7日）
+let PERIOD = '0', MONTHS = [];
+const periodBar = () => `<div class="bar" style="margin:0 0 10px"><label>期間</label><select id="period">${[['7', '過去7日'], ['30', '過去30日'], ['0', '全期間'], ...MONTHS.map(m => ['m:' + m, `${m.slice(0, 4)}年${+m.slice(5)}月`])].map(([v, t]) => `<option value="${v}"${v === PERIOD ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
 
 // ---------- 各ページ ----------
 const PAGES = {
@@ -199,14 +199,14 @@ const PAGES = {
   'ランキング': () => {
     const es = filtered(), gs = group(es, e => e.key), m = SEL.rk || 'win';
     const list = m === 'use' ? [...gs].sort((a, b) => b.n - a.n) : gs.filter(g => g.n >= minN()).sort(byRate(m));
-    return `<div class="card"><h2>${M[m].label} TOP${topN()}</h2>${mBtns('rk', ['win', 'pt', 'use'], m)}${table(['#', 'カスタム', M[m].label], list.slice(0, topN()).map((g, i) => [i + 1, esc(NAMES[g.key]), mcell(g, m, cnt(es))]))}${RK_NOTE}</div></div>`;
+    return `<div class="card"><h2>${M[m].label} TOP${topN()}</h2>${periodBar()}${mBtns('rk', ['win', 'pt', 'use'], m)}${table(['#', 'カスタム', M[m].label], list.slice(0, topN()).map((g, i) => [i + 1, esc(NAMES[g.key]), mcell(g, m, cnt(es))]))}${RK_NOTE}</div></div>`;
   },
   'フィニッシュ別': () => {
     const es = filtered(), f = SEL.fin || 'spin';
     // そのフィニッシュで勝った割合（そのカスタムの全対戦のうち）が高い順
     const gs = group(es, e => e.key).filter(g => g.n >= minN()).map(g => ({ ...g, fw: cnt(g.es.filter(e => e.win && e.finish === f)) }))
       .sort((a, b) => b.fw / b.n - a.fw / a.n || b.n - a.n).slice(0, topN());
-    return `<div class="card"><h2>フィニッシュ別 TOP${topN()}</h2>
+    return `<div class="card"><h2>フィニッシュ別 TOP${topN()}</h2>${periodBar()}
     <div class="tabs" style="margin:0 0 10px">${FINS.map(k => `<button class="${k === f ? 'on' : ''}" data-fin="${k}">${FIN[k]}フィニッシュ</button>`).join('')}</div>
     ${table(['#', 'カスタム', FIN[f] + 'で勝つ率'], gs.map((g, i) => [i + 1, esc(NAMES[g.key]), rateCell(g.fw, g.n)]))}</div>`;
   },
@@ -296,12 +296,11 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { const s = e.target.dataset?.s; if (s) { SEL[s] = e.target.value; render(); } });
 document.addEventListener('input', e => { const f = e.target.dataset?.f; if (f) { FILTER[f] = e.target.value; const pos = e.target.selectionStart; render(); const n = document.querySelector(`[data-f="${f}"]`); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
-$('period').addEventListener('change', () => render());
-// 期間の選択肢に、データがある月を新しい順に足す（「2026年11月」など）
+document.addEventListener('change', e => { if (e.target.id === 'period') { PERIOD = e.target.value; render(); } });
+// 期間の選択肢：過去7日・過去30日・全期間と、データがある月（新しい順。「2026年11月」など）
 function fillMonths() {
-  const sel = $('period'), cur = sel.value, ms = [...new Set(E.map(e => `${e.t.getFullYear()}-${String(e.t.getMonth() + 1).padStart(2, '0')}`))].sort().reverse();
-  sel.innerHTML = '<option value="7">過去7日</option><option value="30">過去30日</option><option value="0">全期間</option>' + ms.map(m => `<option value="m:${m}">${m.slice(0, 4)}年${+m.slice(5)}月</option>`).join('');
-  sel.value = [...sel.options].some(o => o.value === cur) ? cur : '0';
+  MONTHS = [...new Set(E.map(e => `${e.t.getFullYear()}-${String(e.t.getMonth() + 1).padStart(2, '0')}`))].sort().reverse();
+  if (PERIOD.startsWith('m:') && !MONTHS.includes(PERIOD.slice(2))) PERIOD = '0';
 }
 // シミュレーター（個人用の版）の中で開いたときは、送り先とパスワードが分かるので、自動で読み込む（開いている間は1分ごとに更新）
 let AUTO = null, PUB = '';
