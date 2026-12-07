@@ -187,11 +187,11 @@ const PAGES = {
     return `<div class="card"><h2>今週の最強カスタム TOP10</h2>${mBtns('wk', ['win', 'pt'], m)}${table(['#', 'カスタム', M[m].label], gs.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, m)]))}${PT_NOTE}</div>`;
   },
   '今週の注目の組み合わせ': () => {
-    // 使用率の上位10の外で、よく勝っているカスタム
+    // 使われている数は少ない（使用率の上位10に入っていない）のに、よく勝っているカスタム（穴場）
     const es = filtered('7'), gs = group(es, e => e.key);
     const popular = new Set([...gs].sort((a, b) => b.n - a.n).slice(0, 10).map(g => g.key));
     const list = gs.filter(g => g.n >= minN() && !popular.has(g.key) && g.w / g.n >= 0.55).sort(byRate('win')).slice(0, 5);
-    return `<div class="card"><h2>今週の注目の組み合わせ</h2><div class="note">使用率トップ10の外で、今週よく勝っているカスタムです（過去7日）</div>${list.length
+    return `<div class="card"><h2>今週の注目の組み合わせ</h2><div class="note">あまり使われていないのに、よく勝っているカスタムです（過去7日）</div>${list.length
       ? table(['#', 'カスタム', '勝率', '使用率'], list.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, 'win'), mcell(g, 'use', cnt(es))]))
       : '<div class="empty">今週はまだ見つかっていません。データが集まると出てきます。</div>'}
     <div class="note" style="margin-top:10px;line-height:1.7">※使用率の上位10に入っていないカスタムのうち、過去7日で20戦以上して勝率55%以上のものを、勝率の高い順に5つまで出しています</div></div>`;
