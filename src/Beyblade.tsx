@@ -519,6 +519,7 @@ const customKey = (c: Custom) => [c.blade, noRat(c) ? '' : c.ratchet, c.bit].joi
 // 個人用の版の対戦分析：カスタマイズ画面と同じパーツの一覧を渡す（カスタム比較で使う）
 if (ANALYSIS_HTML) playerId(); // 対戦分析の「自分」が分かるように、この端末のIDを先に作っておく
 if (ANALYSIS_HTML) (window as unknown as { __BEY_PARTS?: unknown }).__BEY_PARTS = {
+  get absorb() { return Object.keys(ABSORB_COMBO).filter(k => ABSORB_COMBO[k] > 0); }, // 回転を奪う組み合わせ（注目の組み合わせで「一撃必殺」に入れない）
   blades: BLADES.map(b => ({ id: b.id, name: b.name, line: b.line ?? 'BX', int: !!b.integrated })), ratchets: RATCHETS.map(r => ({ id: r.id, name: r.name })), bits: BITS.map(b => ({ id: b.id, name: b.name })),
   chips: CX_CHIPS.map(c => ({ id: c.id, name: c.name })), mains: CX_MAINS.map(c => ({ id: c.id, name: c.name })), metals: CX_METALS.map(c => ({ id: c.id, name: c.name })), overs: CX_OVERS.map(c => ({ id: c.id, name: c.name })), assists: CX_ASSISTS.map(c => ({ id: c.id, name: c.name })),
 };

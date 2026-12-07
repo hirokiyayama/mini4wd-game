@@ -34,6 +34,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:12px;margin:2px 4px 2px 0}
 .empty{color:var(--sub);padding:10px 0}
 .wrap{overflow-x:auto}
+.feat{padding:10px 0;border-bottom:1px solid #1b2450}.feat .lbl{color:var(--gold);font-weight:800;font-size:13px}.feat .fn{font-weight:800;font-size:15px;margin:2px 0}.feat .fr{color:var(--blue);margin-left:8px;font-size:13px}.feat .fw{color:var(--sub);font-size:13px;line-height:1.5}
 td:nth-child(2){min-width:9em} /* カスタム名：せまい画面でも1文字ずつの縦並びにならないように */
 @media (max-width:560px){.rate{min-width:0}.rate i{display:none}th,td{padding:6px 4px}}
 #src{display:none}
@@ -190,6 +191,64 @@ const jstTxt = ms => { const d = new Date(ms + JST); return `${d.getUTCMonth() +
 const weekNote = () => { const [a, b] = weekWin(); return `<div class="note">毎週金曜日18時に更新（${jstTxt(a)}〜${jstTxt(b)}の対戦）</div>`; };
 const periodBar = () => `<div class="bar" style="margin:0 0 10px"><label>期間</label><select id="period">${[['7', '過去7日'], ['30', '過去30日'], ['0', '全期間'], ...MONTHS.map(m => ['m:' + m, `${m.slice(0, 4)}年${+m.slice(5)}月`])].map(([v, t]) => `<option value="${v}"${v === PERIOD ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
 
+// ---------- 今週の注目の組み合わせ：理由ごとに1つずつ選ぶ（カスタム4つ＋パーツ1つ） ----------
+const FIN_KO = f => f === 'burst' || f === 'extreme';
+const rate1 = g => Math.round((100 * g.w) / g.n);
+const perN = r => `${Math.max(2, Math.round(1 / r))}戦に1回`; // 割合 → 「4戦に1回」
+const winsTxt = g => (g.w >= 20 ? `今週${g.w}勝` : g.n >= 50 ? `今週${g.n}戦` : ''); // 戦数・勝ち数は、少ないとさびしいので20勝（50戦）以上のときだけ
+const finCount = (g, win, pred) => cnt(g.es.filter(e => e.win === win && pred(e.finish)));
+const topFin = g => { const c = {}; for (const e of g.es) if (e.win) c[e.finish] = (c[e.finish] || 0) + (e.c || 1); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+const bladeOfKey = k => String(k).split('|')[0];
+const bitOfKey = k => String(k).split('|')[2];
+function partLabel(pk) {
+  const [kind, id] = pk.split(':'), nm = list => byId(list, id)?.name || id;
+  return { 'bit': `${nm('bits')}ビット`, 'r': `ラチェット ${nm('ratchets')}`, 'b': nm('blades'), 'chip': `ロックチップ ${nm('chips')}`, 'main': `メインブレード ${nm('mains')}`, 'metal': `メタルブレード ${nm('metals')}`, 'over': `オーバーブレード ${nm('overs')}`, 'as': `アシストブレード ${nm('assists')}` }[kind] || pk;
+}
+function pickFeatured() {
+  const [a, b] = weekWin(), N = minN();
+  const cur = E.filter(e => e.t >= a && e.t < b), prev = E.filter(e => e.t >= a - 7 * 864e5 && e.t < a), before = new Set(E.filter(e => e.t < a).map(e => e.key));
+  const gs = group(cur, e => e.key), byKey = new Map(gs.map(g => [g.key, g])), pg = new Map(group(prev, e => e.key).map(g => [g.key, g]));
+  const ok = gs.filter(g => g.n >= N), wr = g => g.w / g.n, used = new Set(), out = [];
+  const popular = new Set([...gs].sort((x, y) => y.n - x.n).slice(0, 10).map(g => g.key));
+  const ranked = [...ok].sort((x, y) => wr(y) - wr(x));
+  const absorb = new Set((PARTS?.absorb || ['cobalt+E']).map(k => k.replace('+', '|')));
+  const isAbsorb = k => absorb.has(bladeOfKey(k) + '|' + bitOfKey(k));
+  const allTop = (() => { const c = {}; for (const e of cur) if (e.win) c[e.finish] = (c[e.finish] || 0) + (e.c || 1); return Object.entries(c).sort((x, y) => y[1] - x[1])[0]?.[0]; })();
+  const add = (label, g, why) => { if (!g || used.has(g.key) || out.length >= 4) return; used.add(g.key); out.push({ label, name: NAMES[g.key] || g.key, rate: rate1(g), why: why(g) }); };
+  const best = (arr, score) => arr.filter(g => !used.has(g.key)).sort((x, y) => score(y) - score(x))[0];
+  const join = (...t) => t.filter(Boolean).join('。');
+  // 急上昇：先週より勝率が10ポイント以上アップ
+  add('急上昇', best(ok.filter(g => (pg.get(g.key)?.n || 0) >= N && wr(g) >= 0.55 && wr(g) - wr(pg.get(g.key)) >= 0.1), g => wr(g) - wr(pg.get(g.key))),
+    g => join(`先週の${rate1(pg.get(g.key))}%から勝率が大きくアップ`, winsTxt(g)));
+  // 穴場：使用率の上位10の外で、勝率55%以上
+  add('穴場', best(ok.filter(g => !popular.has(g.key) && wr(g) >= 0.55), wr), g => join('使用率は少なめながら、勝ちを重ねている', winsTxt(g)));
+  // ニューフェイス：今週から使われ始めて勝ち越し（記録が始まって1週間たつまでは、全部が「新しい」になるので出さない）
+  const first = E.reduce((m, e) => Math.min(m, +e.t), Infinity);
+  if (a - first >= 7 * 864e5) add('ニューフェイス', best(ok.filter(g => !before.has(g.key) && wr(g) > 0.5), wr), g => { const f = topFin(g); return join('今週から使われ始めて、もう勝ち越し', f ? `勝ちで一番多いのは${FIN[f]}` : ''); });
+  // 鉄壁：バースト・エクストリームで負けた割合が10%以下
+  add('鉄壁', best(ok.filter(g => wr(g) >= 0.5 && finCount(g, false, FIN_KO) / g.n <= 0.1), g => -finCount(g, false, FIN_KO) / g.n),
+    g => { const r = finCount(g, false, FIN_KO) / g.n; return r ? `バースト・エクストリームで負けたのは${perN(r)}だけ` : '今週、バースト・エクストリームで一度も負けていない'; });
+  // 一撃必殺：4〜5戦に1回はバースト・エクストリームで勝つ（回転を奪う組み合わせは除く）
+  add('一撃必殺', best(ok.filter(g => wr(g) >= 0.5 && !isAbsorb(g.key) && finCount(g, true, FIN_KO) / g.n >= 0.2), g => finCount(g, true, FIN_KO) / g.n),
+    g => join(`${perN(finCount(g, true, FIN_KO) / g.n)}はバーストかエクストリームで勝っている`, winsTxt(g)));
+  // 意外な勝ち方：ほかのカスタムと、いちばん多い勝ち方が違う
+  add('意外な勝ち方', best(ok.filter(g => wr(g) >= 0.5 && topFin(g) && topFin(g) !== allTop), wr),
+    g => `ほとんどのカスタムは${FIN[allTop]}勝ちが一番多い中、勝ちで一番多いのが${FIN[topFin(g)]}`);
+  // ベストセッティング：同じブレードの3種類以上の組み方の中で一番勝っている
+  { const bb = {}; for (const g of ok) if (!String(g.key).startsWith('cx:')) (bb[bladeOfKey(g.key)] ||= []).push(g);
+    const tops = Object.values(bb).filter(l => l.length >= 3).map(l => Object.assign([...l].sort((x, y) => wr(y) - wr(x))[0], { _k: l.length })).filter(g => wr(g) >= 0.55);
+    add('ベストセッティング', best(tops, wr), g => `同じ${byId('blades', bladeOfKey(g.key))?.name || ''}の${g._k}種類の組み方の中で一番勝っている`); }
+  // 使用急増：先週の2倍以上使われている
+  add('使用急増', best(ok.filter(g => (pg.get(g.key)?.n || 0) >= 5 && g.n >= 2 * pg.get(g.key).n && wr(g) >= 0.5), g => g.n / pg.get(g.key).n),
+    g => `先週から使われる回数が${Math.round((g.n / pg.get(g.key).n) * 10) / 10}倍に`);
+  // 今週のパーツ：1つのカスタムでは20戦に届かないが、付けたカスタムの合計で20戦以上・勝ち越しているパーツ（CXや、いろいろなブレードに付くビットなど）
+  { const pc = {}; for (const e of cur) for (const pk of partsOf(e.key)) { const x = pc[pk] ||= { n: 0, w: 0, keys: new Set() }; x.n += e.c || 1; if (e.win) x.w += e.c || 1; x.keys.add(e.key); }
+    const cand = Object.entries(pc).filter(([pk, x]) => !pk.startsWith('chip:') /* ロックチップは重さだけなので除く */ && x.n >= N && x.w / x.n > 0.5 && ![...x.keys].some(k => (byKey.get(k)?.n || 0) >= N))
+      .sort((p, q) => q[1].w / q[1].n - p[1].w / p[1].n)[0];
+    if (cand) { const [pk, x] = cand; out.push({ label: '今週のパーツ', name: partLabel(pk), rate: Math.round((100 * x.w) / x.n), why: `${x.keys.size}通りのカスタムで使われ、付けたカスタムの勝率は${Math.round((100 * x.w) / x.n)}%` }); } }
+  return out;
+}
+
 // ---------- 各ページ ----------
 const PAGES = {
   '今週の最強カスタム': () => {
@@ -198,14 +257,11 @@ const PAGES = {
     return `<div class="card"><h2>今週の最強カスタム TOP10</h2>${weekNote()}${mBtns('wk', ['win', 'pt'], m)}${table(['#', 'カスタム', M[m].label], gs.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, m)]))}${PT_NOTE}</div>`;
   },
   '今週の注目の組み合わせ': () => {
-    // 使われている数は少ない（使用率の上位10に入っていない）のに、よく勝っているカスタム（穴場）
-    const es = filtered('w'), gs = group(es, e => e.key);
-    const popular = new Set([...gs].sort((a, b) => b.n - a.n).slice(0, 10).map(g => g.key));
-    const list = gs.filter(g => g.n >= minN() && !popular.has(g.key) && g.w / g.n >= 0.55).sort(byRate('win')).slice(0, 5);
-    return `<div class="card"><h2>今週の注目の組み合わせ</h2>${weekNote()}<div class="note">あまり使われていないのに、よく勝っているカスタムです</div>${list.length
-      ? table(['#', 'カスタム', '勝率', '使用率'], list.map((g, i) => [i + 1, esc(NAMES[g.key] || g.key), mcell(g, 'win'), mcell(g, 'use', cnt(es))]))
+    const list = pickFeatured();
+    return `<div class="card"><h2>今週の注目の組み合わせ</h2>${weekNote()}${list.length
+      ? list.map(x => `<div class="feat"><div class="lbl">【${x.label}】</div><div class="fn">${esc(x.name)}${x.rate != null ? `<span class="fr">勝率${x.rate}%</span>` : ''}</div><div class="fw">${esc(x.why)}</div></div>`).join('')
       : '<div class="empty">今週はまだ見つかっていません。データが集まると出てきます。</div>'}
-    <div class="note" style="margin-top:10px;line-height:1.7">※使用率の上位10に入っていないカスタムのうち、この1週間で20戦以上して勝率55%以上のものを、勝率の高い順に5つまで出しています</div></div>`;
+    <div class="note" style="margin-top:10px;line-height:1.7">※この1週間で20戦以上したカスタム（パーツは、付けたカスタムの合計で20戦以上）から、理由ごとに選んでいます</div></div>`;
   },
   'ランキング': () => {
     const es = filtered(), gs = group(es, e => e.key), m = SEL.rk || 'win';
