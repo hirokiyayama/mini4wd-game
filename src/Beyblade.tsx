@@ -498,7 +498,7 @@ function track(name: string, params: Record<string, string> = {}) {
 const customText = (c: Custom) => [bladeById(c.blade).name + (c.low ? '（ロー）' : ''), noRat(c) ? '' : pick(RATCHETS, c.ratchet).name, bitName(c)].filter(Boolean).join(' ');
 // 投稿文：見出し → カスタム（1行に1つ）→ URL → ハッシュタグ（1行に1つ）。URLとハッシュタグも本文に入れて、この並びのまま投稿画面に出す
 function shareText(head: string, deck: Custom[], note = '') {
-  return `${head}\n\n\n${note}カスタム：\n${deck.map(customText).join('\n')}\n\nbeylog.com/simulator/\n\n\n#ベイブレードX\n#ベイろぐ`;
+  return `${head}\n\n${note}カスタム：\n${deck.map(customText).join('\n')}\n\nbeylog.com/simulator/\n\n#ベイブレードX\n#ベイろぐ`;
 }
 // 優勝の画像（1200×675：Xのタイムラインで切れない大きさ）
 function victoryImage(o: { info: string; name: string; deck: Custom[] }): File | null {
@@ -3448,7 +3448,7 @@ export function Beyblade() {
                   <div style={{ color: '#ffd740', textShadow: '0 2px 10px #000' }}><NameBlock e={t.entrants[t.champion]} nameSize={24} catchSize={11} /></div>
                   <span style={{ fontSize: 12.5, opacity: 0.75 }}>{t.entrants.some(e => e.human) && (t.entrants[t.champion].human ? 'おめでとう！' : 'プレイヤーは敗退しました')}</span>
                   {t.entrants.some(e => e.human) && (() => {
-                    const ch = t.entrants[t.champion], info = `${t.diff ? `${DIFF_INFO[t.diff].label}：` : ''}${t.entrants.length}人・${t.fmt === '3v3' ? '3on3' : '1on1'}`;
+                    const ch = t.entrants[t.champion], info = `${t.diff ? `${DIFF_INFO[t.diff].label}： ` : ''}${t.entrants.length}人・${t.fmt === '3v3' ? '3on3' : '1on1'}`;
                     const head = `ベイブレードX シミュレーターのトーナメント（${info}）`;
                     const text = ch.human
                       ? shareText(`${head}で${t.entrants.filter(e => e.human).length > 1 ? `${ch.name}が` : ''}優勝！`, ch.deck)
