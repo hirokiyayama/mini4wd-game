@@ -495,13 +495,54 @@ function track(name: string, params: Record<string, string> = {}) {
   try { (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('event', name, params); } catch { /* 計測に失敗しても遊べるように */ }
 }
 
-// 結果をXでシェアする（投稿画面を開くだけ。投稿するかは本人が決める）
-const SHARE_URL = 'https://beylog.com/simulator/';
 const customText = (c: Custom) => [bladeById(c.blade).name + (c.low ? '（ロー）' : ''), noRat(c) ? '' : pick(RATCHETS, c.ratchet).name, bitName(c)].filter(Boolean).join(' ');
-function shareX(text: string, where: string) {
-  track('share_x', { where });
-  const u = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SHARE_URL)}&hashtags=${encodeURIComponent('ベイブレードX,ベイろぐ')}`;
-  try { window.open(u, '_blank', 'noopener'); } catch { /* 開けなくても遊べるように */ }
+// 投稿文：見出し → カスタム（1行に1つ）→ URL → ハッシュタグ（1行に1つ）。URLとハッシュタグも本文に入れて、この並びのまま投稿画面に出す
+function shareText(head: string, deck: Custom[], note = '') {
+  return `${head}\n\n\n${note}カスタム：\n${deck.map(customText).join('\n')}\n\nbeylog.com/simulator/\n\n\n#ベイブレードX\n#ベイろぐ`;
+}
+// 優勝の画像（1200×675：Xのタイムラインで切れない大きさ）
+function victoryImage(o: { info: string; name: string; deck: Custom[] }): File | null {
+  try {
+    const W = 1200, H = 675, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); if (!g) return null;
+    const F = '"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif';
+    const fit = (t: string, max: number, size: number, w = 900) => { g.font = `${w} ${size}px ${F}`; while (g.measureText(t).width > max && size > 14) { size -= 2; g.font = `${w} ${size}px ${F}`; } };
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#16245e'); bg.addColorStop(1, '#04071a');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // 後ろの光（スタジアムの照明）
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.fillStyle = i % 2 ? 'rgba(255,215,64,.05)' : 'rgba(90,171,255,.05)'; g.beginPath(); g.moveTo(W - 250, H / 2); g.arc(W - 250, H / 2, 900, a, a + Math.PI / 14); g.closePath(); g.fill(); }
+    g.fillStyle = '#ffd740'; g.fillRect(0, 0, W, 10); g.fillRect(0, H - 10, W, 10);
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.fillStyle = '#ffd740'; g.font = `900 34px ${F}`; g.fillText('ベイブレードX シミュレーター', 64, 86);
+    g.fillStyle = '#c9d3f5'; fit(o.info, 1070, 30, 700); g.fillText(o.info, 64, 134);
+    g.save(); g.shadowColor = 'rgba(255,215,64,.6)'; g.shadowBlur = 30; g.fillStyle = '#ffd740'; g.font = `900 150px ${F}`; g.fillText('優勝！', 56, 300); g.restore();
+    g.fillStyle = '#ffffff'; fit(o.name, 560, 52); g.fillText(o.name, 560, 290);
+    g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(64, 340, W - 128, 34 + o.deck.length * 62);
+    g.fillStyle = '#ffd740'; g.fillRect(64, 340, 8, 34 + o.deck.length * 62);
+    g.fillStyle = '#9aa7cf'; g.font = `700 24px ${F}`; g.fillText('カスタム', 96, 376);
+    o.deck.forEach((c, i) => { g.fillStyle = '#ffffff'; fit(customText(c), W - 200, 44); g.fillText(customText(c), 96, 430 + i * 62); });
+    g.fillStyle = '#5aabff'; g.font = `800 30px ${F}`; g.textAlign = 'right'; g.fillText('beylog.com/simulator/', W - 64, H - 40);
+    // 画像に変える（押したその場で共有できるように、待たずに作る）
+    const bin = atob(cv.toDataURL('image/png').split(',')[1]), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new File([u8], 'beyblade-x-victory.png', { type: 'image/png' });
+  } catch { return null; }
+}
+// 結果をXでシェアする（投稿画面を開くだけ。投稿するかは本人が決める）
+// 画像つき：スマホは共有メニュー（Xを選ぶと画像と文章が入る）。パソコンは画像を保存してから投稿画面を開く（画像は自分で添付）
+function shareX(text: string, where: string, image?: File | null) {
+  track('share_x', { where, image: image ? '1' : '0' });
+  const openIntent = () => { try { window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); } catch { /* 開けなくても遊べるように */ } };
+  if (image) {
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+    if (coarse && nav.share && nav.canShare?.({ files: [image] })) {
+      nav.share({ files: [image], text }).catch((e: unknown) => { if ((e as { name?: string })?.name !== 'AbortError') openIntent(); });
+      return;
+    }
+    try { const a = document.createElement('a'), u = URL.createObjectURL(image); a.href = u; a.download = image.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); } catch { /* 保存できなくても投稿画面は開く */ }
+  }
+  openIntent();
 }
 const xb: React.CSSProperties = { padding: '9px 18px', fontSize: 15, fontWeight: 800, borderRadius: 8, border: '1px solid #555', background: '#000', color: '#fff', cursor: 'pointer', whiteSpace: 'nowrap' };
 
@@ -654,7 +695,7 @@ function NameBlock({ e, nameSize, catchSize, color }: { e: Entrant; nameSize: nu
   );
 }
 interface TMatch { a: number | null; b: number | null; winner: number | null; score: string }
-interface Tour { entrants: Entrant[]; rounds: TMatch[][]; fmt: '1v1' | '3v3'; cur: { r: number; i: number } | null; champion: number | null }
+interface Tour { entrants: Entrant[]; rounds: TMatch[][]; fmt: '1v1' | '3v3'; cur: { r: number; i: number } | null; champion: number | null; diff?: Diff }
 
 function createTour(entrants: Entrant[], fmt: '1v1' | '3v3'): Tour {
   const n = entrants.length;
@@ -1469,6 +1510,7 @@ export function Beyblade() {
       id: tHumans + j, name: r.name, catchphrase: r.catchphrase, human: false, style: r.style, deck: (fmt === '3v3' ? r.deck : [r.deck[0]]).map(c => ({ ...c })),
     }));
     const t = createTour([...humans, ...cpus], fmt);
+    if (tCpu > 0) t.diff = diff; // シェアの文に「つよい」などを入れるため
     settleTour(t);
     tourRef.current = t;
     tourMatchRef.current = null;
@@ -3406,11 +3448,12 @@ export function Beyblade() {
                   <div style={{ color: '#ffd740', textShadow: '0 2px 10px #000' }}><NameBlock e={t.entrants[t.champion]} nameSize={24} catchSize={11} /></div>
                   <span style={{ fontSize: 12.5, opacity: 0.75 }}>{t.entrants.some(e => e.human) && (t.entrants[t.champion].human ? 'おめでとう！' : 'プレイヤーは敗退しました')}</span>
                   {t.entrants.some(e => e.human) && (() => {
-                    const ch = t.entrants[t.champion], head = `ベイブレードX シミュレーターのトーナメント（${t.entrants.length}人・${t.fmt === '3v3' ? '3on3' : '1on1'}）`;
+                    const ch = t.entrants[t.champion], info = `${t.diff ? `${DIFF_INFO[t.diff].label}：` : ''}${t.entrants.length}人・${t.fmt === '3v3' ? '3on3' : '1on1'}`;
+                    const head = `ベイブレードX シミュレーターのトーナメント（${info}）`;
                     const text = ch.human
-                      ? `${head}で${t.entrants.filter(e => e.human).length > 1 ? `${ch.name}が` : ''}優勝！\nカスタム：${ch.deck.map(customText).join('／')}`
-                      : `${head}に挑戦！\n優勝は${ch.name}（${ch.deck.map(customText).join('／')}）`;
-                    return <button style={xb} onClick={() => shareX(text, 'tournament')}>𝕏 結果をシェア</button>;
+                      ? shareText(`${head}で${t.entrants.filter(e => e.human).length > 1 ? `${ch.name}が` : ''}優勝！`, ch.deck)
+                      : shareText(`${head}に挑戦！`, ch.deck, `優勝は${ch.name}\n`);
+                    return <button style={xb} onClick={() => shareX(text, 'tournament', ch.human ? victoryImage({ info: `トーナメント（${info}）`, name: ch.name, deck: ch.deck }) : null)}>𝕏 結果をシェア{ch.human ? '（画像つき）' : ''}</button>;
                   })()}
                 </div>
               ) : cur ? (
@@ -3471,7 +3514,7 @@ export function Beyblade() {
                         ? <button style={yb} onClick={() => finishTourMatch(message.winner)}>次へ（トーナメント表）</button>
                         : <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
                             <button style={yb} onClick={() => { if (online) { sendOn({ t: 'toSelect' }); setGuestInfo(null); setSelfReady(false); } setPhase('select'); }}>もう一度</button>
-                            {vs === 'cpu' && !online && <button style={xb} onClick={() => shareX(`ベイブレードX シミュレーターでCPUに${message.winner === 'me' ? '勝利！' : '挑戦！'}（${score.me}-${score.cpu}）\nカスタム：${deck.me.map(customText).join('／')}`, 'cpu')}>𝕏 結果をシェア</button>}
+                            {vs === 'cpu' && !online && <button style={xb} onClick={() => shareX(shareText(`ベイブレードX シミュレーターでCPU（${DIFF_INFO[diff].label}）に${message.winner === 'me' ? '勝利！' : '挑戦！'}（${score.me}-${score.cpu}）`, deck.me), 'cpu')}>𝕏 結果をシェア</button>}
                           </div>}
                     </>
                   ) : (
